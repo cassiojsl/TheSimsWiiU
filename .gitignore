@@ -1,0 +1,15 @@
+# Build output (the builds also write game-derived caches here: never commit them)
+build/
+*.vpk
+*.self
+
+# SDKs and libraries fetched by the developer (see README.md)
+third_party/
+
+# Python
+tools/.venv/
+__pycache__/
+*.pyc
+
+# Local files: the build counter, your own art and notes
+private/

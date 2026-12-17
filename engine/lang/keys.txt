@@ -1,0 +1,457 @@
+# The engine's own words to translate (tools/make_lang.py reads engine/lang/menu_text.tsv; this list
+# is its first column). One a line, exactly as in the code: C escapes kept (\n), leading and
+# trailing spaces kept. The game's own UIText.iff covers the rest (OK, Cancel, Yes, No, ...). A trailing space is written {sp}.
+## Options
+Options
+Display
+Sound
+Controls
+Game
+Gameplay Modifiers
+Close
+Carry on (unpause)
+Pause the game
+View
+Walls down
+Walls cut away
+Walls up
+Save Game
+Save the game (not on a community lot)
+Game...
+Display...
+Sound...
+Controls...
+Go to the neighbourhood
+Build %d
+Free will
+Quick tips
+Auto-Centering
+Language
+Gameplay modifiers...
+Enter a cheat...
+Restart the game to change the language.
+Walls
+up
+cut away
+down
+Roofs
+Controls bar
+Action queue
+words
+pictures
+Speed
+always fast
+battery saver
+as needed
+Sound effects
+Ambience
+Cursor
+centred
+free
+Cursor speed
+Camera speed
+Friendships fade
+Friendship gains
+Mood degradation
+Plant life span
+Sim density (community lots)
+Stray pets visit
+Critters
+Community bug fixes
+Kids make quick meals
+Keep placing the same item
+Set to Default
+original
+half as fast
+never
+double
+triple
+slow
+slower
+every 3 days (original)
+every %d days
+off
+on
+x2
+x5
+immortal
+High (original)
+## Messages
+Speed %d
+Saved
+You can't save on a community lot: go home to keep the visit
+You can't buy or build right now
+Point at a wall
+Taken away
+Nothing to do
+Nothing to change
+Nobody lives here: a family visits by calling a cab from home
+There's nobody here to play: move a family in first
+That's off the lot
+Not enough money
+Choose a house to move into
+Choose a lot to evict from or bulldoze
+Choose a lot to rezone
+There is no lot %d in this neighbourhood
+There isn't the memory to go there right now
+Home again
+Welcome back
+You can't visit that lot
+That lot can't be opened yet
+Cancelled
+Now controlling %s
+ (away)
+Point at the lot
+%s moved
+Taking away
+Building
+%s sold for $%d
+%s isn't home right now
+Whole room
+One at a time
+Nobody to do it
+That's %s: choose something for them to do
+Nothing to do here
+%s: nothing %s can do
+%s: nothing to do
+Cheat:{sp}
+Pause
+\n(Square: the keyboard)
+Someone
+Nobody
+The %ss
+A family
+Where would you like to go?
+## Mode buttons, build and buy
+Live
+Buy
+Build
+Terrain
+Walls & Fences
+Fences
+Wall Coverings
+Columns
+Fireplaces
+Fences & Columns
+Pool
+Carpet & Rugs
+Wood
+Tile & Linoleum
+Stone & Brick
+Concrete & Metal
+Outdoor & Natural
+Wallpaper & Fabric
+Brick & Stone
+Tile & Metal
+Wood & Siding
+Paint & Plaster
+Themed
+Glass & Sliding
+Arches & Openings
+Shuttered & Casement
+Stained & Decorative
+Sand
+Takes the grass away, down to the sand under it. The grass tool puts it back.\n\nLandscaping: Click or click and drag to take the grass from the terrain.
+Gravel
+Gypsy Tent Stripes
+Weathered Wood Shingles
+Mossy Scalloped Shingles
+Grey Suburban Shingles
+Green Suburban Shingles
+Big Top Canvas
+Sunset Canvas
+Blue Slate
+Limestone Shingles
+Charcoal Asphalt Shingles
+Terracotta Tiles
+Sooty Shingles
+Copper Tiles
+Ice Blue Tiles
+Gold Tiles
+White Marquee Canvas
+Tar and Pitch
+Holding:{sp}
+: sells for
+ (taking away)
+ (lowering)
+ (raising)
+ a corner
+ a section
+ a tile
+ a wall
+Room tool
+Room tool: on
+Whole room: on
+Catalogue
+Rotate
+Sell
+Undo
+Redo
+A wall is in the way
+A room needs room inside
+Already built
+Already that
+Another wall is in the way
+Can't make that
+Fill works inside a room
+No room there
+No such floor
+No wall there
+Nothing in hand
+Nothing to buy
+Nothing there
+Pools go on the ground
+Someone is in the way
+Something is already on that wall
+Something is in the way
+Something is on that wall
+Take what's on it off first
+That can't be sold
+That can't go in the pool
+That can't go in water
+That can't go on a floor
+That can't go on a slope
+That doesn't fit there
+That goes against a wall
+That goes in a pool
+That goes in water
+That goes indoors, on a floor
+That goes on a counter
+That goes on a counter or table
+That goes on a diagonal wall
+That's a Sim
+That's outside the area you can build on
+That's the edge of the lot
+That's too heavy to go there
+The ground must be flat
+There's no floor there
+Upstairs floors need walls below
+Upstairs walls go only where the grid shows
+Upstairs walls need a wall below or a floor beside them
+Walls go along the grid or across it at 45 degrees
+## The Sim's panel
+Dismal
+Poor
+Average
+Good
+Excellent
+Need %d
+n/a
+Pay: n/a
+Friends: n/a
+Level %d of %d
+$%d a day
+Top of the career
+Friends: %d of %d
+Performance:{sp}
+Nothing here
+Nobody yet
+Sq. Ft.:{sp}
+Bedrooms:{sp}
+Bathrooms:{sp}
+Lot:{sp}
+Size
+Furnishings
+Yard
+Upkeep
+Layout
+Family funds
+House worth
+In the family
+Call %s.
+Cooking
+Mechanical
+Charisma
+Body
+Logic
+Room
+## Hints (the controls bar)
+{cross} interact  {square} cancel  {circle} speed  {select} next Sim  {start} options  {l}{r} rotate  {leftright} zoom  {updown} floor  {triangle} buy
+{updown} choose   {cross} select   {circle} back
+{lstick} {dpad} choose   {cross} select   {circle} back
+Tap: interact   Drag: move   Pinch: zoom   Twist: rotate   Buy: shop
+Tap a choice   Tap elsewhere: close
+{updown} choose   {cross} select   {circle} cancel
+Tap a name
+{leftright} choose   {cross} answer
+Tap an answer
+{updown} choose   {leftright} OK or Cancel   {cross} select   {circle} cancel
+{leftright} choose   {cross} select   {circle} no
+Type, then {cross} or Enter
+{triangle} new family   {circle} back
+{updown} choose   {cross} move in   {square} delete   {triangle} new family   {circle} back
+{dpad} choose   {cross} select   {start} done   {circle} cancel
+{dpad} choose   {cross} select   {l}{r} head   {square}{triangle} body   {start} done   {circle} cancel
+{cross} start / finish (to the first corner's height)   {circle} put the tool down
+{cross} (held: as you go)   {square} the opposite   {circle} put the tool down
+Drag a rectangle: levelled to where it began
+Tap or drag   Delete: the opposite
+{select} lines
+{select} room
+{select} one at a time
+{select} whole room
+{cross} cover the room's walls{sp}{sp}{sp}
+{cross} cover this wall{sp}{sp}{sp}
+   {circle} put the tool down
+{cross} the whole room{sp}{sp}{sp}
+{cross} start / finish{sp}{sp}{sp}
+   {square} build or take away   {circle} put the tool down
+Tap a wall to cover it
+Tap where it starts, then where it ends   Delete: take away
+live mode
+build mode
+{cross} place   {l}{r} turn   {circle} put back   {square} sell
+{updown} choose   {cross} open   {circle}{select} the lot
+{updown} choose   {l}{r} category   {cross} open   {circle} back   {select} the lot
+{dpad} choose   {l}{r} next list   {cross} apply   {circle} back   {select} the lot
+{updown} choose   {l}{r} next list   {cross} buy   {circle} back   {select} the lot
+{cross} move   {square} sell   {select} catalogue
+Tap: place   Rotate: turn   Sell: sell it
+Tap an item, then tap again to buy   Tap an object to move it
+## The neighbourhood
+Ad hoc Share
+Export to PC
+Back to the Lot
+Import Lot
+Select a Lot to Share
+Select a Lot to Export to the PC
+This lot will be replaced   {cross} confirm   {circle} cancel
+This lot will be replaced: tap it to confirm
+Choose a lot
+Choose a lot to evict from
+   {cross} select
+   {cross} select   {circle} back
+Tap a house to go there
+{lstick} choose   {cross} select   {circle} back
+## Ad hoc Share, Import, Export to PC
+Share a lot
+Receive a lot
+Undo the last share
+Send one of your lots to another PlayStation Vita nearby, or receive one of theirs.
+Undo the last share? Lot %d and the neighbourhood will be put back as they were before it: the house, the family that lived there and any earlier version of the family that arrived.
+The last share has been undone. Lot %d and its family are as they were before it.
+ The custom content that came with it has been removed.
+The last import has been undone. Lot %d and its family are as they were before it. The family file is back in the Import folder.
+Undo the last import? Lot %d and the neighbourhood will be put back as they were before it, and the family file goes back to the Import folder.
+ and{sp}
+ The %s family already in this neighbourhood will be replaced by this version
+ (their house on lot %d stays, empty)
+ %s stays and is updated.
+ %s stay and are updated.
+ %s is no longer in the family.
+ %s are no longer in the family.
+%s can't be imported: %s.
+The family could not be imported: %s.
+The %s family has been imported into lot %d.
+The %s family has been imported. They are in the family selection screen.
+ The %s family has moved out to the family selection screen.
+Writing the %s family's lot for the PC...
+Writing this lot for the PC...
+The %s family and their lot are ready for the PC: %s in the Export folder (ux0:data/TheSimsVita/Export). Copy it into the PC game's Import folder, then use Import Family on the PC.
+Lot %d is ready for the PC: %s in the Export folder (ux0:data/TheSimsVita/Export). Copy it into the PC game's Houses folder, in place of the file of the same name.
+The %s family could not be exported: %s.
+Lot %d could not be exported: %s.
+Lot %d
+Share %s:
+With the %s family
+The lot only
+Do you want to share or receive another lot?
+Ad hoc mode is still on.
+%s with the %s family
+This PlayStation Vita has build %d and the other has build %d. Both need the same build to share a lot. Nothing has been sent.
+Nothing has been sent: %s.
+Nothing has been sent.
+Waiting for another PlayStation Vita nearby to choose Receive a lot...
+Waiting for the other PlayStation Vita to accept %s...
+The other PlayStation Vita did not accept %s. Nothing has been sent.
+Sending %s and its custom content...
+Sending %s...
+The transfer was stopped: %s. Nothing has been changed on the other PlayStation Vita.
+%s has been sent to the other PlayStation Vita.
+Nothing has been changed: %s.
+Nothing has been changed:{sp}
+Nothing has been changed.
+Looking for a PlayStation Vita nearby sharing a lot...
+Waiting to hear which lot the other PlayStation Vita is sharing...
+Nothing has been changed: there is no lot %d in this neighbourhood.
+It comes without a family.
+ Do you want to continue?
+The other PlayStation Vita can send this lot's custom content too (%d item, %d KB). Do you want to receive it? Without it, those objects will be missing from the lot.
+The other PlayStation Vita can send this lot's custom content too (%d items, %d KB). Do you want to receive it? Without it, those objects will be missing from the lot.
+Receiving %s and its custom content...
+Receiving %s...
+The transfer was stopped: %s. Nothing has been changed.
+Putting %s in place...
+This PlayStation Vita has not gone back online by itself. To reconnect, go to Settings > Network > Wi-Fi.
+%s will be replaced by the lot from the other PlayStation Vita.
+%s has been replaced by the lot from the other PlayStation Vita.
+ The house there now will be removed.
+ The %s family lives there: they will be evicted to the family bin with their money and the house's worth.
+ The %s family lives there: they have been evicted to the family bin with their money and the house's worth.
+ The %s family is already in this neighbourhood
+, on lot %d (that house stays, empty)
+ %s will be replaced by the new version.
+ %s will be replaced by their new versions.
+ %s has been replaced by the new version.
+ %s have been replaced by their new versions.
+ %s is no longer in the family and will be removed.
+ %s are no longer in the family and will be removed.
+ %s is no longer in the family and has been removed.
+ %s are no longer in the family and have been removed.
+ New: %s.
+ The %s family (%s) will arrive with it.
+ The %s family (%s) has arrived with it.
+ It comes without a family.
+%d item
+%d items
+ Its custom content has been added: %s.
+ It uses custom content that is not on this PlayStation Vita: %s.
+ %d kind of object on it is not on this PlayStation Vita and will be missing (%s).
+ %d kind of object on it is not on this PlayStation Vita and is missing (%s).
+ %d kinds of object on it are not on this PlayStation Vita and will be missing (%s).
+ %d kinds of object on it are not on this PlayStation Vita and are missing (%s).
+ad hoc mode was not switched on
+ad hoc mode took too long to start
+ad hoc mode could not be started
+ad hoc mode is not on
+nobody to hear from
+nobody to send to
+nobody to receive from
+called off
+the transfer was called off
+the transfer was dropped
+the other PlayStation Vita called it off
+the other PlayStation Vita did not answer
+the other PlayStation Vita did not confirm
+no other PlayStation Vita was found nearby
+the connection was lost
+the package did not arrive whole
+the package offered is too big
+nothing was offered
+## Start-up
+The first start in a new language indexes the game's files again: a few minutes.
+The first start indexes the game's files: a few minutes from a memory card.
+Copy your game's folders there (see the install guide). Press Cross to quit.
+The Sims' files weren't found in ux0:data/TheSims
+## The words UIText gives only in its Help table, whose languages don't line up (the needs from "Hunger: %d")
+Hunger
+Comfort
+Hygiene
+Bladder
+Energy
+Fun
+Social
+Doors
+Windows
+Stairs
+Floors
+Bills
+Friends
+Performance
+Personality
+FPS counter
+Choose your language
+{leftright} choose   {cross} select
+Frame rate
+30 fps capped
+Target 60 fps
