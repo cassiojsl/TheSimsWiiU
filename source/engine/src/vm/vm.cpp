@@ -1966,8 +1966,14 @@ void Vm::end_trip_here()
                 door = e.get();
             }
         }
+    // Not a person away inside the interaction that keeps them away (At Work, At School): its own code brings
+    // them back, and set down at the street mid-way they stood there hidden in it (release issue 11), as
+    // rescue_stranded leaves them too. TS_TRIP_END_AWAY_OLD=1: everybody the trip lists, as before.
+    static const bool away_old = TS_ENV("TS_TRIP_END_AWAY_OLD") != nullptr;
     for (auto &e : entities) {
         if (!e->person || e->dead || on_lot(*e) || !hood->travel.sim_data.count(e->person_data[31]))
+            continue;
+        if (!away_old && e->thread && e->thread->in_interaction())
             continue;
         const int16_t x = door ? door->x16 : int16_t(lot.size * 8), y = door ? door->y16 : int16_t(lot.size * 8);
         e->leave_container();
@@ -2595,6 +2601,17 @@ int16_t Vm::init_category(Entity &e)
 {
     if (e.entry_points.empty() || e.entry_points[0].action == 0)
         return 0;
+    // A multi-tile object's other parts: an Init commonly gives the category to the part of SubIndex 0 only
+    // (the rentable tent's 4106: "so def 11 == 0" before "me 59 :="), which this scan can't follow, so a 0
+    // saved on another part is the game's own. Given to every part, the rental's "next object of category"
+    // found a side part, marked it rented and left the tent itself unrented (release issue 11).
+    // TS_PART_CATEGORY_OLD=1: every part, as before.
+    static const bool part_category_old = TS_ENV("TS_PART_CATEGORY_OLD") != nullptr;
+    if (e.info && !part_category_old) {
+        const uint16_t sub = e.info->objd.get(Objd::SubIndex);
+        if (e.info->objd.get(Objd::MasterID) != 0 && sub != 0 && sub != 0xffff)
+            return 0;
+    }
     // Each routine with the code owner it resolves in, two calls deep.
     std::vector<std::pair<const Routine *, CodeOwner>> todo, next;
     CodeOwner owner;

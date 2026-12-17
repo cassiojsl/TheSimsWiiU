@@ -5770,7 +5770,12 @@ bool start_trip(Vm &vm, Entity &traveller, int target, bool whole_family, int ad
                 tr.transit >= 1 ? "the family" : "alone", int(whole_family), int(global(34)));
     tr.from_house = house;
     tr.to_house = target == -1 ? (fam ? fam->house : 0) : target;
-    // Each traveller's needs and the time they left, for the lot they arrive on.
+    // Each traveller's needs and the time they left, for the lot they arrive on: this trip's people only. (Kept
+    // from every earlier trip, a family member who went on one and was at work during a later one was still
+    // listed, and a home reopened from its save set them down at the street mid-shift: release issue 11.)
+    // TS_TRIP_DATA_KEPT=1: kept, as before.
+    if (!TS_ENV("TS_TRIP_DATA_KEPT"))
+        tr.sim_data.clear();
     std::vector<Entity *> people{ &traveller };
     if (tr.transit >= 1 && fam)
         for (auto &e : entities)
