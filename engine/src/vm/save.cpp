@@ -13,6 +13,7 @@
 #include <unordered_map>
 
 #include "core/env.h"
+#include "core/endian.h"
 #include "vm/vm.h"
 #include "world/create_sim.h"
 
@@ -27,17 +28,25 @@ constexpr uint32_t kVersion = 22;   // 22: a walk to a staircase's room under wa
 struct Out {
     std::vector<uint8_t> &b;
     void raw(const void *p, size_t n) { b.insert(b.end(), (const uint8_t *)p, (const uint8_t *)p + n); }
+    // Numbers go out little-endian on every host (a save moves between the Vita, the PC and the Wii U).
+    void le(const void *p, size_t n, size_t size)
+    {
+        const size_t from = b.size();
+        b.resize(from + n * size);
+        ts::copy_le(b.data() + from, p, n, size);
+    }
     void u8(uint8_t v) { raw(&v, 1); }
-    void i16(int16_t v) { raw(&v, 2); }
-    void u16(uint16_t v) { raw(&v, 2); }
-    void i32(int32_t v) { raw(&v, 4); }
-    void u32(uint32_t v) { raw(&v, 4); }
-    void u64(uint64_t v) { raw(&v, 8); }
-    void f64(double v) { raw(&v, 8); }
+    void i16(int16_t v) { le(&v, 1, 2); }
+    void u16(uint16_t v) { le(&v, 1, 2); }
+    void i32(int32_t v) { le(&v, 1, 4); }
+    void u32(uint32_t v) { le(&v, 1, 4); }
+    void u64(uint64_t v) { le(&v, 1, 8); }
+    void f32(float v) { le(&v, 1, 4); }
+    void f64(double v) { le(&v, 1, 8); }
     void shorts(const int16_t *p, size_t n)
     {
         u32(uint32_t(n));
-        raw(p, n * 2);
+        le(p, n, 2);
     }
     void str(const std::string &v)
     {
@@ -60,6 +69,17 @@ struct In {
         std::memcpy(dst, p + at, len);
         at += len;
     }
+    void le(void *dst, size_t count, size_t size)
+    {
+        const size_t len = count * size;
+        if (!ok || at + len > n) {
+            ok = false;
+            std::memset(dst, 0, len);
+            return;
+        }
+        ts::copy_le(dst, p + at, count, size);
+        at += len;
+    }
     uint8_t u8() { uint8_t v; raw(&v, 1); return v; }
     std::string str()
     {
@@ -72,12 +92,13 @@ struct In {
         at += len;
         return v;
     }
-    int16_t i16() { int16_t v; raw(&v, 2); return v; }
-    uint16_t u16() { uint16_t v; raw(&v, 2); return v; }
-    int32_t i32() { int32_t v; raw(&v, 4); return v; }
-    uint32_t u32() { uint32_t v; raw(&v, 4); return v; }
-    uint64_t u64() { uint64_t v; raw(&v, 8); return v; }
-    double f64() { double v; raw(&v, 8); return v; }
+    int16_t i16() { int16_t v; le(&v, 1, 2); return v; }
+    uint16_t u16() { uint16_t v; le(&v, 1, 2); return v; }
+    int32_t i32() { int32_t v; le(&v, 1, 4); return v; }
+    uint32_t u32() { uint32_t v; le(&v, 1, 4); return v; }
+    uint64_t u64() { uint64_t v; le(&v, 1, 8); return v; }
+    float f32() { float v; le(&v, 1, 4); return v; }
+    double f64() { double v; le(&v, 1, 8); return v; }
     std::vector<int16_t> shorts(size_t limit)
     {
         const uint32_t count = u32();
@@ -86,7 +107,7 @@ struct In {
             return {};
         }
         std::vector<int16_t> v(count);
-        raw(v.data(), count * 2);
+        le(v.data(), count, 2);
         return v;
     }
 };
@@ -549,7 +570,7 @@ bool save_state(const Vm &vm, std::vector<uint8_t> &out)
             o.u8(has ? 1 : 0);
             if (!has)
                 continue;
-            o.raw(vm.lot.floors[l].data(), vm.lot.floors[l].size() * 2);
+            o.le(vm.lot.floors[l].data(), vm.lot.floors[l].size(), 2);
             for (const WallTile &w : vm.lot.walls[l]) {
                 o.u8(w.segments);
                 for (uint16_t v : { w.top_left_style, w.top_right_style, w.top_left_pattern, w.top_right_pattern,
@@ -563,7 +584,7 @@ bool save_state(const Vm &vm, std::vector<uint8_t> &out)
         o.u32(uint32_t(vm.lot.grass.size()));
         o.raw(vm.lot.grass.data(), vm.lot.grass.size());
         // 16: the roof's pitch and pattern (build mode's roof tool)
-        o.raw(&vm.lot.hous.roof_pitch, 4);
+        o.f32(vm.lot.hous.roof_pitch);
         o.str(vm.lot.hous.roof_name);
         // 21: the dry ring round the pools (Lot::pool_ring)
         o.u32(uint32_t(vm.lot.pool_ring.size()));
@@ -1728,7 +1749,7 @@ bool load_state(Vm &vm, const uint8_t *data, size_t size, std::string &error, bo
             if (!in.u8())
                 continue;
             vm.lot.floors[l].assign(cells, 0);
-            in.raw(vm.lot.floors[l].data(), cells * 2);
+            in.le(vm.lot.floors[l].data(), cells, 2);
             vm.lot.walls[l].assign(cells, WallTile());
             for (WallTile &w : vm.lot.walls[l]) {
                 w.segments = in.u8();
@@ -1746,8 +1767,7 @@ bool load_state(Vm &vm, const uint8_t *data, size_t size, std::string &error, bo
                 in.raw(a->data(), n);
             }
         if (version >= 16) {
-            float pitch = 0;
-            in.raw(&pitch, 4);
+            const float pitch = in.f32();
             const std::string name = in.str();
             if (in.ok && pitch >= 0 && pitch <= 2) {
                 vm.lot.hous.roof_pitch = pitch;

@@ -1,4 +1,5 @@
 #include "world/share.h"
+#include "core/endian.h"
 
 #include <algorithm>
 #include <cctype>
@@ -40,14 +41,21 @@ struct Out {
     std::vector<uint8_t> &b;
     void raw(const void *p, size_t n) { b.insert(b.end(), static_cast<const uint8_t *>(p), static_cast<const uint8_t *>(p) + n); }
     void u8(uint8_t v) { raw(&v, 1); }
-    void i16(int16_t v) { raw(&v, 2); }
-    void i32(int32_t v) { raw(&v, 4); }
-    void u32(uint32_t v) { raw(&v, 4); }
-    void u64(uint64_t v) { raw(&v, 8); }
+    // Numbers go out little-endian on every host (a share can go between different machines).
+    void le(const void *p, size_t n, size_t size)
+    {
+        const size_t from = b.size();
+        b.resize(from + n * size);
+        ts::copy_le(b.data() + from, p, n, size);
+    }
+    void i16(int16_t v) { le(&v, 1, 2); }
+    void i32(int32_t v) { le(&v, 1, 4); }
+    void u32(uint32_t v) { le(&v, 1, 4); }
+    void u64(uint64_t v) { le(&v, 1, 8); }
     void shorts(const std::vector<int16_t> &v)
     {
         u32(uint32_t(v.size()));
-        raw(v.data(), v.size() * 2);
+        le(v.data(), v.size(), 2);
     }
     void str(const std::string &v)
     {
@@ -72,7 +80,7 @@ void pack_words(const std::vector<uint8_t> &in, std::vector<uint8_t> &out)
         std::memcpy(&v, in.data() + i * 4, 4);
         return v;
     };
-    auto put16 = [&](uint16_t v) { out.insert(out.end(), reinterpret_cast<const uint8_t *>(&v), reinterpret_cast<const uint8_t *>(&v) + 2); };
+    auto put16 = [&](uint16_t v) { uint8_t t[2]; ts::store_le16(t, v); out.insert(out.end(), t, t + 2); };
     size_t i = 0;
     while (i < words) {
         size_t run = 1;
@@ -104,8 +112,7 @@ bool unpack_words(const uint8_t *p, size_t n, size_t size, std::vector<uint8_t> 
     while (done < words) {
         if (at + 2 > n)
             return false;
-        uint16_t head;
-        std::memcpy(&head, p + at, 2);
+        const uint16_t head = ts::load_le16(p + at);
         at += 2;
         const size_t count = head & 0x7fff;
         if (count == 0 || done + count > words)
@@ -144,11 +151,22 @@ struct In {
         std::memcpy(dst, p + at, len);
         at += len;
     }
+    void le(void *dst, size_t count, size_t size)
+    {
+        const size_t len = count * size;
+        if (!ok || len > n - at) {
+            ok = false;
+            std::memset(dst, 0, len);
+            return;
+        }
+        ts::copy_le(dst, p + at, count, size);
+        at += len;
+    }
     uint8_t u8() { uint8_t v; raw(&v, 1); return v; }
-    int16_t i16() { int16_t v; raw(&v, 2); return v; }
-    int32_t i32() { int32_t v; raw(&v, 4); return v; }
-    uint32_t u32() { uint32_t v; raw(&v, 4); return v; }
-    uint64_t u64() { uint64_t v; raw(&v, 8); return v; }
+    int16_t i16() { int16_t v; le(&v, 1, 2); return v; }
+    int32_t i32() { int32_t v; le(&v, 1, 4); return v; }
+    uint32_t u32() { uint32_t v; le(&v, 1, 4); return v; }
+    uint64_t u64() { uint64_t v; le(&v, 1, 8); return v; }
     std::vector<int16_t> shorts(size_t limit)
     {
         const uint32_t count = u32();
@@ -157,7 +175,7 @@ struct In {
             return {};
         }
         std::vector<int16_t> v(count);
-        raw(v.data(), size_t(count) * 2);
+        le(v.data(), count, 2);
         return v;
     }
     std::string str(size_t limit = 8192)
@@ -453,8 +471,7 @@ bool read_share(const uint8_t *data, size_t size, SharedLot &lot, std::string &e
         error = "the shared lot is cut short";
         return false;
     }
-    uint32_t hash = 0;
-    std::memcpy(&hash, data + size - 4, 4);
+    const uint32_t hash = ts::load_le32(data + size - 4);
     if (hash != vm::share_hash(data, size - 4)) {
         error = "the shared lot didn't arrive whole";
         return false;

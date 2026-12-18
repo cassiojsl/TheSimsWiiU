@@ -57,6 +57,7 @@
 #include <vector>
 
 #include "core/bmp.h"
+#include "core/endian.h"
 #include "vm/fam_export.h"
 #include "core/env.h"
 #include "core/fast_clock.h"
@@ -20085,8 +20086,8 @@ bool record_sound(Viewer &v, ts::Content &content, const std::string &path, int 
                 peak ? 20 * std::log10(peak / 32768.0) : -99.0, (unsigned long)v.audio.clipped(), quiet);
     std::printf("RMS dBFS per second:%s\n", levels.c_str());
     std::ofstream out(fs::u8path(path), std::ios::binary);
-    auto u32 = [&](uint32_t x) { out.write(reinterpret_cast<const char *>(&x), 4); };
-    auto u16 = [&](uint16_t x) { out.write(reinterpret_cast<const char *>(&x), 2); };
+    auto u32 = [&](uint32_t x) { char t[4]; ts::store_le32(t, x); out.write(t, 4); };
+    auto u16 = [&](uint16_t x) { char t[2]; ts::store_le16(t, x); out.write(t, 2); };
     const uint32_t bytes = uint32_t(pcm.size() * 2);
     out.write("RIFF", 4);
     u32(36 + bytes);

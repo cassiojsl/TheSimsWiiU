@@ -10,6 +10,7 @@
  * one for that object, else zeros.
  */
 #include "vm/fam_export.h"
+#include "core/endian.h"
 
 #include <algorithm>
 #include <cctype>
@@ -51,22 +52,21 @@ std::vector<ObjtRaw> read_objt_raw(const uint8_t *p, size_t n)
     std::vector<ObjtRaw> out;
     if (n < 12)
         return out;
-    int32_t version;
-    std::memcpy(&version, p + 4, 4);
+    const int32_t version = int32_t(ts::load_le32(p + 4));
     size_t r = 12;
     while (r + 4 <= n) {
         ObjtRaw e;
-        std::memcpy(&e.guid, p + r, 4);
+        e.guid = ts::load_le32(p + r);
         r += 4;
         if (e.guid != 0) {
             if (r + 12 > n)
                 break;
             for (uint16_t &v : e.u) {
-                std::memcpy(&v, p + r, 2);
+                v = ts::load_le16(p + r);
                 r += 2;
             }
-            std::memcpy(&e.type_id, p + r, 2);
-            std::memcpy(&e.objd_type, p + r + 2, 2);
+            e.type_id = ts::load_le16(p + r);
+            e.objd_type = ts::load_le16(p + r + 2);
             r += 4;
             while (r < n && p[r])
                 e.name += char(p[r++]);
@@ -1433,8 +1433,7 @@ bool write_family_file(Vm &vm, const Neighborhood &hood, const std::vector<uint8
         o.flags = c.flags;
         o.label.assign(reinterpret_cast<const char *>(base.data() + c.offset - 64), 64);
         if (auto g = grids.arrays.find(c.id); o.type == "Arry" && g != grids.arrays.end() && c.size >= 20) {
-            int unknown = 0;   // (the head's fifth number: the file's own)
-            std::memcpy(&unknown, base.data() + c.offset + 16, 4);
+            const int unknown = int(ts::load_le32(base.data() + c.offset + 16));   // (the head's fifth number: the file's own)
             o.body = encode_arry(kLotArraySize, kLotArraySize, grids.strides[c.id], unknown, g->second);
         } else if (auto m = grids.maps.find({ o.type, c.id }); m != grids.maps.end()) {
             o.body = m->second;

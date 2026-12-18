@@ -2,6 +2,7 @@
  * The original's family files, field for field (see fam_file.h).
  */
 #include "world/fam_file.h"
+#include "core/endian.h"
 
 #include <cstring>
 
@@ -19,8 +20,7 @@ struct In {
             ok = false;
             return 0;
         }
-        int32_t v;
-        std::memcpy(&v, p + at, 4);
+        const int32_t v = int32_t(ts::load_le32(p + at));
         at += 4;
         return v;
     }
@@ -30,8 +30,7 @@ struct In {
             ok = false;
             return 0;
         }
-        int16_t v;
-        std::memcpy(&v, p + at, 2);
+        const int16_t v = int16_t(ts::load_le16(p + at));
         at += 2;
         return v;
     }
@@ -50,13 +49,13 @@ struct Out {
     void i32(int32_t v)
     {
         uint8_t t[4];
-        std::memcpy(t, &v, 4);
+        ts::store_le32(t, uint32_t(v));
         b.insert(b.end(), t, t + 4);
     }
     void i16(int16_t v)
     {
         uint8_t t[2];
-        std::memcpy(t, &v, 2);
+        ts::store_le16(t, uint16_t(v));
         b.insert(b.end(), t, t + 2);
     }
     void tag(const char *four) { b.insert(b.end(), four, four + 4); }

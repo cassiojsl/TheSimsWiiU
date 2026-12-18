@@ -1,4 +1,5 @@
 #include "core/env.h"
+#include "core/endian.h"
 #include "core/memory_kind.h"
 #include "files/content.h"
 
@@ -332,9 +333,9 @@ struct Writer {
     std::string root;
     std::vector<uint8_t> out;
     void bytes(const void *p, size_t n) { out.insert(out.end(), (const uint8_t *)p, (const uint8_t *)p + n); }
-    void u16(uint16_t v) { bytes(&v, 2); }
-    void u32(uint32_t v) { bytes(&v, 4); }
-    void u64(uint64_t v) { bytes(&v, 8); }
+    void u16(uint16_t v) { uint8_t t[2]; ts::store_le16(t, v); bytes(t, 2); }
+    void u32(uint32_t v) { uint8_t t[4]; ts::store_le32(t, v); bytes(t, 4); }
+    void u64(uint64_t v) { uint8_t t[8]; ts::store_le64(t, v); bytes(t, 8); }
     void str(const std::string &s)
     {
         u32(uint32_t(s.size()));
@@ -369,9 +370,9 @@ struct Reader {
         std::memcpy(p, in.data() + pos, n);
         pos += n;
     }
-    uint16_t u16() { uint16_t v = 0; bytes(&v, 2); return v; }
-    uint32_t u32() { uint32_t v = 0; bytes(&v, 4); return v; }
-    uint64_t u64() { uint64_t v = 0; bytes(&v, 8); return v; }
+    uint16_t u16() { uint8_t t[2] = {}; bytes(t, 2); return ts::load_le16(t); }
+    uint32_t u32() { uint8_t t[4] = {}; bytes(t, 4); return ts::load_le32(t); }
+    uint64_t u64() { uint8_t t[8] = {}; bytes(t, 8); return ts::load_le64(t); }
     std::string str()
     {
         const uint32_t n = u32();

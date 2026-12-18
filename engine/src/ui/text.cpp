@@ -1,4 +1,5 @@
 #include "ui/text.h"
+#include "core/endian.h"
 
 #include <algorithm>
 #include <atomic>
@@ -64,9 +65,7 @@ bool Font::load(const std::string &path)
     if (!read_file(path, bytes) || bytes.size() < 20 || std::memcmp(bytes.data(), "TSFN", 4) != 0)
         return false;
     auto u32 = [&](size_t at) {
-        uint32_t v;
-        std::memcpy(&v, bytes.data() + at, 4);
-        return v;
+        return ts::load_le32(bytes.data() + at);
     };
     const uint32_t count = u32(16);
     const size_t table = 20, pixels = table + size_t(count) * 10;
@@ -77,8 +76,7 @@ bool Font::load(const std::string &path)
     std::vector<Source> glyphs;
     for (uint32_t i = 0; i < count; i++) {
         const uint8_t *r = file_.data() + table + size_t(i) * 10;
-        uint32_t offset;
-        std::memcpy(&offset, r + 6, 4);
+        const uint32_t offset = ts::load_le32(r + 6);
         if (pixels + offset + size_t(r[3]) * r[4] > file_.size())
             return false;
         glyphs.push_back({ r[0], int8_t(r[1]), int8_t(r[2]), r[3], r[4], r[5], file_.data() + pixels + offset });

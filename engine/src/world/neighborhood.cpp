@@ -6,6 +6,7 @@
  * Ported from FreeSims (sims.files/formats/iff/chunks/NBRS.cs, FAMI.cs).
  */
 #include "core/env.h"
+#include "core/endian.h"
 #include "core/memory_kind.h"
 #include "world/neighborhood.h"
 
@@ -40,8 +41,7 @@ struct Reader {
     {
         if (!has(4))
             return 0;
-        int32_t v;
-        std::memcpy(&v, p + at, 4);
+        const int32_t v = int32_t(ts::load_le32(p + at));
         at += 4;
         return v;
     }
@@ -49,8 +49,7 @@ struct Reader {
     {
         if (!has(2))
             return 0;
-        int16_t v;
-        std::memcpy(&v, p + at, 2);
+        const int16_t v = int16_t(ts::load_le16(p + at));
         at += 2;
         return v;
     }

@@ -1,4 +1,5 @@
 #include "world/hood_import.h"
+#include "core/endian.h"
 
 #include "world/fam_file.h"
 
@@ -646,8 +647,7 @@ bool read_cache(const std::string &path, std::map<uint32_t, MadeSim> &out)
             ok = false;
             return 0;
         }
-        uint32_t v;
-        std::memcpy(&v, bytes.data() + at, 4);
+        const uint32_t v = ts::load_le32(bytes.data() + at);
         at += 4;
         return v;
     };
@@ -682,7 +682,7 @@ bool read_cache(const std::string &path, std::map<uint32_t, MadeSim> &out)
 void write_cache(const std::string &path, const std::vector<const MadeSim *> &sims)
 {
     std::vector<uint8_t> bytes;
-    auto u32 = [&](uint32_t v) { bytes.insert(bytes.end(), reinterpret_cast<const uint8_t *>(&v), reinterpret_cast<const uint8_t *>(&v) + 4); };
+    auto u32 = [&](uint32_t v) { uint8_t t[4]; ts::store_le32(t, v); bytes.insert(bytes.end(), t, t + 4); };
     auto str = [&](const std::string &s) {
         u32(uint32_t(s.size()));
         bytes.insert(bytes.end(), s.begin(), s.end());

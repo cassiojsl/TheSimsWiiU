@@ -69,7 +69,17 @@ else()
     target_compile_options(ts_engine PUBLIC -Wall -Wextra)
 endif()
 
-if(NOT VITA)
+# 32-bit PowerPC (the Wii U) has no 64-bit atomic instructions: GCC calls libatomic for them.
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(ppc|powerpc)$" OR WIIU)
+    target_link_libraries(ts_engine PUBLIC atomic)
+endif()
+
+if(WIIU)
+    # The Wii U (devkitPPC + wut: cmake -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/WiiU.cmake).
+    # Stage 1 of the port: the engine library alone. The viewer needs a GX2 renderer in place
+    # of OpenGL (src/gfx) and the GamePad's input; see docs/WIIU_PORT.md.
+    target_compile_definitions(ts_engine PUBLIC TS_WIIU=1)
+elseif(NOT VITA)
     add_executable(scan_install tools/scan_install.cpp)
     target_link_libraries(scan_install PRIVATE ts_engine)
     add_executable(dump_sprites tools/dump_sprites.cpp)
@@ -100,6 +110,8 @@ if(NOT VITA)
     target_link_libraries(log_test PRIVATE ts_engine)
     add_executable(suit_test tools/suit_test.cpp)   # every suit asked for by name: the table against the search (world/characters.cpp)
     target_link_libraries(suit_test PRIVATE ts_engine)
+    add_executable(endian_test tools/endian_test.cpp)   # the file formats on a big-endian host (Wii U) as on the PC
+    target_link_libraries(endian_test PRIVATE ts_engine)
     add_executable(render_lot tools/render_lot.cpp)
     target_link_libraries(render_lot PRIVATE ts_engine)
 

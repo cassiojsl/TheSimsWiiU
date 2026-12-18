@@ -15,6 +15,7 @@
 #include <cstdlib>
 
 #include "core/env.h"
+#include "core/endian.h"
 #include "vm/vm.h"
 #include "vm/footprint.h"
 #include "vm/primitives.h"
@@ -1172,13 +1173,12 @@ const std::array<float, 17> &Vm::decay_tuning(char pet_kind)
         if ((at - from) % 2)
             at++;
     };
-    uint32_t count;
-    std::memcpy(&count, b + 12, 4);
+    const uint32_t count = ts::load_le32(b + 12);
     for (uint32_t n = 0; n < count && n < out.size(); n++) {
         skip_string();
         if (at + 4 > c->size)
             break;
-        std::memcpy(&out[n], b + at, 4);
+        ts::copy_le(&out[n], b + at, 1, 4);
         at += 4;
         skip_string();
     }
@@ -1267,14 +1267,12 @@ float Vm::global_tuning(uint16_t id, const std::string &name, float fallback)
                 at++;
             return s;
         };
-        uint32_t count;
-        std::memcpy(&count, b + 12, 4);
+        const uint32_t count = ts::load_le32(b + 12);
         for (uint32_t n = 0; n < count && at < c->size; n++) {
             const std::string here = read_string();
             if (at + 4 > c->size)
                 break;
-            float v;
-            std::memcpy(&v, b + at, 4);
+            const float v = ts::load_lef32(b + at);
             at += 4;
             read_string();
             if (here == name) {

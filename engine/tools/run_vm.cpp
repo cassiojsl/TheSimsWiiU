@@ -31,6 +31,7 @@
 //     wall|unwall <x0> <y0> <x1> <y1> [level]   build or take down a straight wall between grid corners
 //     floor <x0> <y0> <x1> <y1> <name|-> [level]   floor tiles (- erases)
 //     paint <x> <y> <edge 0-3> <name> [level]   cover a wall face (seen from tile x, y)
+#include <cstring>
 #include <array>
 #include <atomic>
 #include <map>
