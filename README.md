@@ -1,7 +1,7 @@
+# The Sims for PS Vita: source code
+
 > **Wii U port:** this branch is a work-in-progress port of this engine to the Nintendo Wii U,
 > based on the [Vita port](https://github.com/marcocatena/TheSimsVita-release).
-
-# The Sims for PS Vita: source code
 
 The source of [The Sims for PS Vita](https://github.com/marcocatena/TheSimsVita-release), an
 unofficial port of The Sims (2000) with its expansion packs. It is a native C++ engine, written
