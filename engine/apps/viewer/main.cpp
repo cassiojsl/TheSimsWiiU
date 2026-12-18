@@ -13,6 +13,9 @@
 //   --bench <frames>             with --shot: time that many frames first
 #include "core/console.h"
 #include <SDL.h>
+#if defined(__WIIU__)
+#include "wiiu_platform.h"   // SDL_GL_* and the window, the Wii U's way
+#endif
 #ifndef TS_VERSION
 #define TS_VERSION "dev"   // (public releases set it: tools/make_release.ps1)
 #endif
@@ -20550,6 +20553,25 @@ int main(int argc, char **argv)
             return 0;
         },
         "power tick", nullptr));
+#elif defined(__WIIU__)
+    ts::wiiu::start();
+    const fs::path game = TS_CARD_GAME;
+    std::printf("The Sims for Wii U %s, built %s %s\n", TS_VERSION, __DATE__, __TIME__);
+    // Debug settings on the card, as the Vita's (TS_CARD_APP/env.txt: NAME=value a line).
+    if (FILE *f = std::fopen(TS_CARD_APP "/env.txt", "r")) {
+        char line[256];
+        while (std::fgets(line, sizeof line, f)) {
+            std::string l = line;
+            while (!l.empty() && (l.back() == '\n' || l.back() == '\r' || l.back() == ' '))
+                l.pop_back();
+            const size_t eq = l.find('=');
+            if (l.empty() || l[0] == '#' || eq == std::string::npos)
+                continue;
+            setenv(l.substr(0, eq).c_str(), l.substr(eq + 1).c_str(), 1);
+            std::printf("env: %s\n", l.c_str());
+        }
+        std::fclose(f);
+    }
 #else
     if (argc < 2) {
         std::fprintf(stderr,
@@ -20700,7 +20722,12 @@ int main(int argc, char **argv)
     }
 
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");   // touch is handled as touch, not as a mouse
+#if defined(__WIIU__)
+    // (No SDL video on the Wii U: the GPU is gx2gl's. The GamePad's buttons and screen come through SDL's joystick.)
+    if (SDL_Init(SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK) != 0) {
+#else
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
+#endif
         std::fprintf(stderr, "SDL: %s\n", SDL_GetError());
         return 1;
     }
@@ -20734,6 +20761,13 @@ int main(int argc, char **argv)
     SDL_Window *window = SDL_CreateWindow("The Sims Vita - lot viewer", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                           width, height, flags);
     SDL_GLContext context = window ? SDL_GL_CreateContext(window) : nullptr;
+#if defined(__WIIU__)
+    if (const char *gpu_error = nullptr; !ts::wiiu::start_gpu(width, height, &gpu_error)) {
+        std::printf("GPU: %s\n", gpu_error);
+        std::fflush(stdout);
+        return 1;
+    }
+#endif
     if (!context) {
         std::fprintf(stderr, "SDL: %s\n", SDL_GetError());
         return 1;
@@ -27390,6 +27424,9 @@ int main(int argc, char **argv)
     for (SDL_GameController *pad : pads)
         SDL_GameControllerClose(pad);
     SDL_GL_DeleteContext(context);
+#if defined(__WIIU__)
+    ts::wiiu::stop();
+#endif
     SDL_DestroyWindow(window);
     remote::stop();
     SDL_Quit();

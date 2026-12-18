@@ -8,6 +8,7 @@
 // TS_ENV("NAME"): a static of its own at each call site, read the first time (a guard's test after
 // that). ts::env: the same through a per-thread table (0.5 us a lookup on the Vita: its thread-local
 // storage is slow), for a name that isn't a literal.
+#include "core/tls.h"
 #include <cstdlib>
 #include <unordered_map>
 
@@ -17,7 +18,8 @@ namespace ts {
 
 inline const char *env(const char *name)
 {
-    thread_local std::unordered_map<const char *, const char *> seen;
+    using Seen = std::unordered_map<const char *, const char *>;
+    TS_THREAD_LOCAL(Seen, seen);
     if (auto it = seen.find(name); it != seen.end())
         return it->second;
     const char *v = std::getenv(name);

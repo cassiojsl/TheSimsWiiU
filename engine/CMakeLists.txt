@@ -70,7 +70,7 @@ else()
 endif()
 
 # 32-bit PowerPC (the Wii U) has no 64-bit atomic instructions: GCC calls libatomic for them.
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(ppc|powerpc)$" OR WIIU)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(ppc|powerpc)$" AND NOT WIIU)
     target_link_libraries(ts_engine PUBLIC atomic)
 endif()
 
@@ -78,7 +78,32 @@ if(WIIU)
     # The Wii U (devkitPPC + wut: cmake -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/WiiU.cmake).
     # Stage 1 of the port: the engine library alone. The viewer needs a GX2 renderer in place
     # of OpenGL (src/gfx) and the GamePad's input; see docs/WIIU_PORT.md.
-    target_compile_definitions(ts_engine PUBLIC TS_WIIU=1)
+    target_compile_definitions(ts_engine PUBLIC TS_WIIU=1 PRIVATE STBI_NO_THREAD_LOCALS)   # (no thread-local storage in an RPX: core/tls.h)
+    target_sources(ts_engine PRIVATE src/core/atomic64_wiiu.cpp)   # (no libatomic in devkitPPC)
+
+    # The game: the viewer on SDL2 (input, sound) with the renderer on GX2 (src/gfx/gx2gl.cpp).
+    find_package(SDL2 REQUIRED)
+    file(GLOB TS_VIEWER_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/apps/viewer/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/apps/viewer/*.h)
+    set(TS_BUILD_NUMBER_CPP ${CMAKE_CURRENT_BINARY_DIR}/build_number.cpp)
+    set(TS_BUILD_COUNTER ${CMAKE_CURRENT_SOURCE_DIR}/../private/build_number.txt)
+    add_custom_command(OUTPUT ${TS_BUILD_NUMBER_CPP}
+        COMMAND ${CMAKE_COMMAND} -DCOUNTER=${TS_BUILD_COUNTER} -DOUT=${TS_BUILD_NUMBER_CPP} -DBUMP=0
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/build_number.cmake
+        DEPENDS ${TS_VIEWER_SOURCES} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/build_number.cmake
+        VERBATIM)
+    add_library(ts_gfx STATIC src/gfx/gl.cpp src/gfx/gx2gl.cpp src/gfx/sprite_renderer.cpp src/gfx/lot_layer.cpp)
+    target_link_libraries(ts_gfx PUBLIC ts_engine SDL2::SDL2)
+    add_executable(thesims apps/viewer/main.cpp apps/viewer/lot_ui.cpp apps/viewer/buy_ui.cpp apps/viewer/controls_guide.cpp
+        apps/viewer/family_ui.cpp apps/viewer/head_art.cpp apps/viewer/memory_probe.cpp apps/viewer/big_blocks.cpp
+        apps/viewer/audio.cpp apps/viewer/ambience.cpp apps/viewer/adhoc_link.cpp apps/viewer/wiiu_platform.cpp
+        ${TS_BUILD_NUMBER_CPP})
+    target_link_libraries(thesims PRIVATE ts_gfx SDL2::SDL2main)
+    wut_create_rpx(thesims)
+    wut_create_wuhb(thesims
+        NAME "The Sims"
+        SHORTNAME "The Sims"
+        AUTHOR "The Sims Vita port"
+        CONTENT ${CMAKE_CURRENT_SOURCE_DIR}/../assets/ui_remaster)
 elseif(NOT VITA)
     add_executable(scan_install tools/scan_install.cpp)
     target_link_libraries(scan_install PRIVATE ts_engine)

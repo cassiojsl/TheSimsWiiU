@@ -7,6 +7,7 @@
  * engine/VMQueuedAction.cs, VMEntity.GetAction/TreeByName,
  * engine/VMTS1MotiveDecay.cs, model/VMMotiveChange.cs).
  */
+#include "core/tls.h"
 #include <algorithm>
 #include <climits>
 #include <cstring>
@@ -851,7 +852,15 @@ bool Vm::queue_interaction(Entity &sim, Entity &obj, int number, int16_t param)
     return true;
 }
 
+#if defined(__WIIU__)
+bool &game_thread_flag()
+{
+    static ThreadLocal<bool> flag{ false };
+    return flag.get();
+}
+#else
 thread_local bool t_game_thread = false;
+#endif
 
 Entity *Vm::selected()
 {

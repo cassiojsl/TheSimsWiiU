@@ -7,7 +7,7 @@
 // The SD card, under wut's devoptab. The app's files beside the .wuhb, as Aroma lays them out.
 #define TS_CARD_GAME "fs:/vol/external01/wiiu/data/TheSims"
 #define TS_CARD_APP "fs:/vol/external01/wiiu/data/TheSimsWiiU"
-#define TS_CARD_BUNDLE "fs:/vol/external01/wiiu/data/TheSimsWiiU/ui"
+#define TS_CARD_BUNDLE "fs:/vol/content"   // the .wuhb's own files
 #else
 // The Vita's memory card (ux0:) and the VPK (app0:).
 #define TS_CARD_GAME "ux0:data/TheSims"

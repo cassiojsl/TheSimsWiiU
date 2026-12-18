@@ -1,3 +1,4 @@
+#include "core/tls.h"
 #include "core/log_sink.h"
 
 #include <algorithm>
@@ -22,7 +23,7 @@ uintptr_t this_thread()
 #else
 uintptr_t this_thread()
 {
-    static thread_local char mark;
+    TS_THREAD_LOCAL(char, mark, 0);
     return reinterpret_cast<uintptr_t>(&mark);
 }
 #endif

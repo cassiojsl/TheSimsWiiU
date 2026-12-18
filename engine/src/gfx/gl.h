@@ -6,6 +6,8 @@
 
 #if defined(__vita__)
 #include <vitaGL.h>
+#elif defined(__WIIU__)
+#include "gfx/gx2gl.h"   // the subset on the Wii U's GX2
 #else
 #include <SDL_opengl.h>
 #endif
@@ -50,7 +52,7 @@ namespace ts::gl {
 
 // On the Vita, vitaGL declares the functions themselves but not the PFN
 // typedefs, so the table takes each function's own type.
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
 #define TS_GL_TYPE(type, real) decltype(&::real)
 #else
 #define TS_GL_TYPE(type, real) type

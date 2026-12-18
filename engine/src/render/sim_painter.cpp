@@ -7,6 +7,7 @@
  * SimsVille/Content/Effects/Vitaboy.fx): each vertex follows one bone, and
  * blend vertices on a second bone pull it by a weight.
  */
+#include "core/tls.h"
 #include "core/env.h"
 #include "render/sim_painter.h"
 
@@ -227,7 +228,7 @@ bool draw_sim_turned(DrawList *out, DrawMesh *mesh_out, const Projector &p, Char
         const Image *texture;
         const std::vector<int> *bones;   // each binding's bone, by index
     };
-    thread_local std::vector<Use> uses;
+    TS_THREAD_LOCAL(std::vector<Use>, uses);
     uses.clear();
     // The look as a number (its skeleton, suits and textures), and whether the lookups kept from
     // this Sim's last pose still hold: then nothing is looked up by name and the library's lock
@@ -592,9 +593,10 @@ bool draw_sim_turned(DrawList *out, DrawMesh *mesh_out, const Projector &p, Char
     const size_t n = sk->bones.size();
 
     // Each bone's local transform: the skeleton's, or this frame of the animation.
-    thread_local std::vector<Transform> local, world;
-    thread_local std::vector<int> done;
-    thread_local std::vector<BoneMatrix> mats;
+    TS_THREAD_LOCAL(std::vector<Transform>, local);
+    TS_THREAD_LOCAL(std::vector<Transform>, world);
+    TS_THREAD_LOCAL(std::vector<int>, done);
+    TS_THREAD_LOCAL(std::vector<BoneMatrix>, mats);
     local.assign(rest_pose->begin(), rest_pose->end());
     // One animation's frame into `into` (bones it doesn't move keep what they have).
     auto sample = [&](const CharAnimation *a, const std::vector<int> &bone_of, float time_ms, std::vector<Transform> &into,
@@ -618,11 +620,11 @@ bool draw_sim_turned(DrawList *out, DrawMesh *mesh_out, const Projector &p, Char
     if ((pose.layers[0].animation && pose.layers[0].weight > 0) || (pose.layers[1].animation && pose.layers[1].weight > 0)) {
         // Mixed: each bone the weighted mean of the animations' (translations averaged,
         // rotations by their normalised weighted sum, each turned to the first's side).
-        thread_local std::vector<Transform> other;
+        TS_THREAD_LOCAL(std::vector<Transform>, other);
         const float w0 = pose.animation ? std::max(0.0f, pose.weight) : 0.0f;
         float total = w0;
-        thread_local std::vector<Vec3> tsum;
-        thread_local std::vector<Quat> qsum;
+        TS_THREAD_LOCAL(std::vector<Vec3>, tsum);
+        TS_THREAD_LOCAL(std::vector<Quat>, qsum);
         tsum.assign(n, Vec3{});
         qsum.assign(n, Quat{ 0, 0, 0, 0 });
         auto add = [&](const std::vector<Transform> &t, float w) {
@@ -751,10 +753,14 @@ bool draw_sim_turned(DrawList *out, DrawMesh *mesh_out, const Projector &p, Char
         lamp_strength[j] = pose.lamps[j].strength;
     }
 
-    thread_local std::vector<Tri> tris;
-    thread_local std::vector<Vec3> pos, nrm, blend_pos;
-    thread_local std::vector<float> sx, sy, depth;
-    thread_local std::vector<uint32_t> tint;
+    TS_THREAD_LOCAL(std::vector<Tri>, tris);
+    TS_THREAD_LOCAL(std::vector<Vec3>, pos);
+    TS_THREAD_LOCAL(std::vector<Vec3>, nrm);
+    TS_THREAD_LOCAL(std::vector<Vec3>, blend_pos);
+    TS_THREAD_LOCAL(std::vector<float>, sx);
+    TS_THREAD_LOCAL(std::vector<float>, sy);
+    TS_THREAD_LOCAL(std::vector<float>, depth);
+    TS_THREAD_LOCAL(std::vector<uint32_t>, tint);
     tris.clear();
     int meshes = 0;
     for (const Use &use : uses) {
@@ -942,12 +948,13 @@ bool draw_sim_turned(DrawList *out, DrawMesh *mesh_out, const Projector &p, Char
     // is behind them.
     // (Sorted as (depth, index) pairs: the same order a stable sort of the indices by depth gives,
     // without its buffer; a stable sort of ~390 indices was 0.45 ms of a 3.3 ms pose on the Vita.)
-    thread_local std::vector<std::pair<float, uint32_t>> keyed;
+    using KeyedList = std::vector<std::pair<float, uint32_t>>;
+    TS_THREAD_LOCAL(KeyedList, keyed);
     keyed.resize(tris.size());
     for (size_t i = 0; i < keyed.size(); i++)
         keyed[i] = { tris[i].depth, uint32_t(i) };
     std::sort(keyed.begin(), keyed.end());
-    thread_local std::vector<uint32_t> order;
+    TS_THREAD_LOCAL(std::vector<uint32_t>, order);
     order.resize(tris.size());
     for (size_t i = 0; i < order.size(); i++)
         order[i] = keyed[i].second;
@@ -1028,7 +1035,7 @@ bool draw_sim_turned(DrawList *out, DrawMesh *mesh_out, const Projector &p, Char
                     g.buckets.push_back({ m.texture, 0 });
                 g.buckets[b].second += 3;
             }
-            thread_local std::vector<uint32_t> at;
+            TS_THREAD_LOCAL(std::vector<uint32_t>, at);
             at.assign(g.buckets.size(), 0);
             for (size_t b = 1; b < g.buckets.size(); b++)
                 at[b] = at[b - 1] + g.buckets[b - 1].second;

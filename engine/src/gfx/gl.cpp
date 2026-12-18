@@ -8,7 +8,7 @@ TS_GL_FUNCTIONS(TS_GL_DEFINE)
 
 const char *load(void *(*get)(const char *name))
 {
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
     (void)get;
 #define TS_GL_LOAD(type, name, real) name = &::real;
 #else

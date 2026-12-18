@@ -6,6 +6,7 @@
  * Ported from FreeSims (SimsVille/SimsAntics: VM.cs, VMContext.cs,
  * engine/VMThread.cs, entities/VMEntity.cs, utils/VMWorldActivator.cs).
  */
+#include "core/tls.h"
 #include "core/env.h"
 #include "core/memory_kind.h"
 #include "core/fast_clock.h"
@@ -807,7 +808,7 @@ int16_t Vm::tuning(const Frame &frame, uint16_t which)
     // "Plant life span" (the user's, 2026-11-14): a gift bouquet (Hot Date's GiftFlowers.iff) wilts on the
     // day its "init tree" sets, today + its tuning 0, kept within the game's 30-day count (%= 30): the
     // days twice or five times as many, at most 29. (Immortal: Vm::fixed_answer skips the wilting.)
-    static thread_local bool plant_tuning = false;
+    TS_THREAD_LOCAL(bool, plant_tuning, false);
     if (plant_life > 1 && which == 0 && !plant_tuning && frame.routine && frame.routine->name == "init tree" &&
         frame.owner.object && object_file_is(*frame.owner.object, "giftflowers.iff")) {
         plant_tuning = true;

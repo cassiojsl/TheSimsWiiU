@@ -1,3 +1,4 @@
+#include "core/tls.h"
 #include "core/env.h"
 #include "core/endian.h"
 #include "core/memory_kind.h"
@@ -793,7 +794,12 @@ bool load_packed(const FileRef &ref, LoadedIff &out)
 }
 } // namespace
 
+#if defined(__WIIU__)
+static ThreadLocal<Content::PrivateFiles *> t_private_files_tls{ nullptr };
+#define t_private_files (t_private_files_tls.get())
+#else
 static thread_local Content::PrivateFiles *t_private_files = nullptr;
+#endif
 
 void Content::use_private_files(PrivateFiles *files)
 {

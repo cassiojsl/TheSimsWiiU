@@ -1,9 +1,15 @@
+#include "core/tls.h"
 #include "core/memory_kind.h"
 
 namespace ts {
 
 namespace {
+#if defined(__WIIU__)
+ThreadLocal<MemKind> t_kind_tls{ MemKind::Other };
+#define t_kind (t_kind_tls.get())
+#else
 thread_local MemKind t_kind = MemKind::Other;
+#endif
 }
 
 const char *mem_kind_name(MemKind k)

@@ -14,6 +14,7 @@
 // routine cache and the primitive table.
 #pragma once
 
+#include "core/tls.h"
 #include <atomic>
 
 #include <algorithm>
@@ -101,7 +102,12 @@ void clear_lot_marks(std::vector<int16_t> &person_data);
 void body_person_data(Content &content, Entity &e, bool kept = false);
 // Set by a thread that runs a game's ticks, for itself (the viewer's game thread): what the game may be asked
 // from it while the ticks run, it may not be asked from another (Vm::selected, Vm::ticks_under_way).
+#if defined(__WIIU__)
+bool &game_thread_flag();   // (thread-local storage on the Wii U: core/tls.h)
+#define t_game_thread game_thread_flag()
+#else
 extern thread_local bool t_game_thread;
+#endif
 // Whether the character `guid` is the Sim a lot's file names `name` (Vm::load_lot's resident_named): by the
 // catalogue's name, the file's label, or the label after its dash ("user00039 - Maggie").
 bool resident_has_name(Content &content, uint32_t guid, const std::string &name);

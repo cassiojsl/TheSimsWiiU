@@ -6,6 +6,7 @@
  * Screen-space metrics and sprite placement follow FreeSims
  * (SimsVille/World: WorldState.cs, FloorComponent.cs, utils/DGRPRenderer.cs).
  */
+#include "core/tls.h"
 #include "core/env.h"
 #include "core/memory_kind.h"
 #include "core/fast_clock.h"
@@ -2299,7 +2300,7 @@ void compose_frame(const LotScene &scene, const Lot &lot, const std::vector<LotO
     }
     // The frame's placements: the kept ones, then the free objects where their hands are now (as
     // place_objects puts them: on the tile under the hand, as if in a slot).
-    thread_local std::vector<PlacedOn> placed;
+    TS_THREAD_LOCAL(std::vector<PlacedOn>, placed);
     placed.assign(kept_places.items.begin(), kept_places.items.end());
     cache.placed_sorted = placed.size();
     for (const uint32_t index : kept_places.free_index) {
@@ -2897,8 +2898,8 @@ void compose_frame(const LotScene &scene, const Lot &lot, const std::vector<LotO
     // let go, the poses' threads allocating beside it: 3.3 ms a rebuild, 2026-11-19): what an object's kind
     // says is kept by its id (cache.shadow_kinds), the groups are numbered, the shaded tiles a grid of stamps,
     // and the tiles' parts are listed only when a shadow has to be worked out afresh.
-    static thread_local std::vector<uint32_t> shaded_at;   // by storey and tile: the rebuild that shaded it
-    static thread_local uint32_t shaded_stamp = 0;
+    TS_THREAD_LOCAL(std::vector<uint32_t>, shaded_at);   // by storey and tile: the rebuild that shaded it
+    TS_THREAD_LOCAL(uint32_t, shaded_stamp, 0);
     const int shaded_size = std::max(lot.size, 1);
     if (shaded_at.size() != size_t(kLotLevels) * size_t(shaded_size) * size_t(shaded_size) || ++shaded_stamp == 0) {
         shaded_at.assign(size_t(kLotLevels) * size_t(shaded_size) * size_t(shaded_size), 0);
@@ -3062,7 +3063,7 @@ void compose_frame(const LotScene &scene, const Lot &lot, const std::vector<LotO
         p.box(float(o.x), float(o.y), z, bx, by);
         DrawCmd cmd;
         {
-            static thread_local DrawList one;   // (its room kept)
+            TS_THREAD_LOCAL(DrawList, one);   // (its room kept)
             one.cmds.clear();
             one.sprite(*img, int(bx) + p.m.floor_x, int(by) + p.m.floor_y)
                 .set_plane(floor_depth(back_corner_depth(p, float(o.x), float(o.y), z), p.m.zoom_index, float(int(by) + p.m.floor_y)));
