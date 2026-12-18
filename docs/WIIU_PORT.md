@@ -59,3 +59,9 @@ LAN sharing in place of Ad hoc, and the GamePad as a second screen (the catalogu
   stand-in).
 - The devkitPPC r51, wut 1.9.2, wut-tools and wiiu-sdl2 packages are on the
   wii.leseratte10.de mirror of devkitPro (pkg.devkitpro.org refuses this environment).
+- `src/core/console.h`: `TS_CONSOLE` is 1 on the Vita, the Wii U and in a PC build with
+  `-DTS_CONSOLE_SIM`. 52 of the viewer's `__vita__` blocks that call no Vita API (the
+  interface for a controller and touch screen, the card's folders, options) now test it, so the
+  Wii U gets the console's ways. The blocks left on `__vita__` call the Vita's own APIs (power,
+  clocks, heap, threads, Ad hoc, vitaGL): each needs a Wii U version or a stub. The PC build and
+  the console simulation (`-DTS_CONSOLE_SIM`) both compile; neither was run with game data here.

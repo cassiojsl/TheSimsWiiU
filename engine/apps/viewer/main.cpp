@@ -11,6 +11,7 @@
 //   --size <w> <h>               window size (default 960 544, the Vita's screen)
 //   --shot <out.png>             draw one frame off-screen, save it and quit
 //   --bench <frames>             with --shot: time that many frames first
+#include "core/console.h"
 #include <SDL.h>
 #ifndef TS_VERSION
 #define TS_VERSION "dev"   // (public releases set it: tools/make_release.ps1)
@@ -290,7 +291,7 @@ struct PaceBackoff {
 std::atomic<int> g_big_spills{ 0 };   // big blocks the heap took for want of a piece in the region
 // What the background reader may hold read ahead: 8 MB on the Vita (it held 10-18 of the region's
 // 112 and was let go once a session, 2026-11-05), 32 on the PC.
-#if defined(__vita__)
+#if TS_CONSOLE
 constexpr size_t kReadAheadLimit = size_t(4) << 20;   // (8 to 2026-11-05 afternoon: with the reader's own 6, 16.6 MB held downtown)
 #else
 constexpr size_t kReadAheadLimit = size_t(32) << 20;
@@ -742,7 +743,7 @@ struct Viewer {
     // The interface: cursor (screen pixels), what drives it, the object under it.
     ts::LotUi ui;
     float cursor_x = 480, cursor_y = 272;
-#if defined(__vita__)
+#if TS_CONSOLE
     ts::LotUi::Input input = ts::LotUi::Input::Pad;
 #else
     ts::LotUi::Input input = ts::LotUi::Input::Mouse;
@@ -2374,14 +2375,14 @@ struct Viewer {
         search_keyboard_seen = false;
         search_keyboard_gone = Clock::time_point{};
         std::printf("search: typing (guard %d)\n", int(search_touch_guard));
-#if !defined(__vita__)
+#if !TS_CONSOLE
         buy.search_typing = true;   // (a cursor after the text: the console's keyboard shows its own)
 #endif
         SDL_StartTextInput();
     }
     void end_search_input()
     {
-#if defined(__vita__)
+#if TS_CONSOLE
         if (search_input) {
             search_touch_guard = true;
             search_guard_until = Clock::now() + std::chrono::milliseconds(350);
@@ -4665,7 +4666,7 @@ struct Viewer {
             ui.cursor_image = arrow ? &arrow->image : nullptr;
             ui.cursor_hot_x = arrow ? arrow->hot_x : 0;
             ui.cursor_hot_y = arrow ? arrow->hot_y : 0;
-#if !defined(__vita__)
+#if !TS_CONSOLE
             if (input == ts::LotUi::Input::Mouse && cursor_name != "dialog") {
                 cursor_name = "dialog";
                 SDL_ShowCursor(SDL_ENABLE);
@@ -4674,7 +4675,7 @@ struct Viewer {
         }
         if (name != cursor_name) {
             cursor_name = name;
-#if !defined(__vita__)
+#if !TS_CONSOLE
             SDL_ShowCursor(SDL_DISABLE);   // the game's picture is drawn instead of the system's
 #endif
         }
@@ -7077,7 +7078,7 @@ struct Viewer {
             else
                 SDL_StopTextInput();
         };
-#if defined(__vita__)
+#if TS_CONSOLE
         family.replace_typed = true;   // the console's keyboard sends the whole text as it closes
 #endif
     }
@@ -8049,7 +8050,7 @@ struct Viewer {
     // from the same button, as a share is (share_keep / share_undo).
     std::string import_dir() const
     {
-#if defined(__vita__)
+#if TS_CONSOLE
         return TS_CARD_APP "/Import";
 #else
         if (const char *d = TS_ENV("TS_IMPORT_DIR"))
@@ -8590,7 +8591,7 @@ struct Viewer {
     static constexpr const char *kExportTitle = "Export to PC";
     std::string export_dir() const
     {
-#if defined(__vita__)
+#if TS_CONSOLE
         return TS_CARD_APP "/Export";
 #else
         if (const char *d = TS_ENV("TS_EXPORT_DIR"))
@@ -11007,7 +11008,7 @@ struct Viewer {
     }
     void draw_neighbourhood(int w, int h)
     {
-#if !defined(__vita__)
+#if !TS_CONSOLE
         if (!cursor_name.empty()) {   // the system's pointer back (the lot drew the game's)
             cursor_name.clear();
             SDL_ShowCursor(SDL_ENABLE);
@@ -11450,7 +11451,7 @@ struct Viewer {
     // pointed box straight away, as before. TS_LOT_KEYBOARD_OLD=1: at once on the Vita too.
     void open_keyboard_for_fields()
     {
-#if defined(__vita__)
+#if TS_CONSOLE
         static const bool at_once = std::getenv("TS_LOT_KEYBOARD_OLD") != nullptr;
         if (!at_once)
             return;
@@ -14008,7 +14009,7 @@ struct Viewer {
     }
     // The people's animations kept, in keyframes: 8 MB on the Vita (15.7 after a home and a downtown
     // lot, 2026-11-05), the PC's as much as it likes.
-#if defined(__vita__)
+#if TS_CONSOLE
     static constexpr size_t kAnimationBudget = size_t(8) << 20;
 #else
     static constexpr size_t kAnimationBudget = size_t(256) << 20;
@@ -14042,7 +14043,7 @@ struct Viewer {
     // Sims are posed again, so a Sim still wearing one has it read back. (18 MB of 128 at Solana,
     // 16 at Magic Town 95, with no bound at all, 2026-11-05.)
     size_t textures_let_go = 0;
-#if defined(__vita__)
+#if TS_CONSOLE
     static constexpr size_t kTextureBudget = size_t(8) << 20;   // past it, those not worn go (every 10 s)
 #else
     static constexpr size_t kTextureBudget = size_t(256) << 20;
@@ -14083,7 +14084,7 @@ struct Viewer {
     }
     static size_t file_budget()
     {
-#if defined(__vita__)
+#if TS_CONSOLE
         // 36 MB (was 28): the 2026-10-26 logs' heap peaked at 144 MB of its 192 with sprites at
         // 21.5 and files at 30.6; this and the sprites' 30 raise that by about 14 MB.
         constexpr size_t kFiles = size_t(24) << 20;   // (32 to 2026-11-05 afternoon: the sprite chunks read back filled it to the byte at the pet shop; 36 to 2026-10-27)
@@ -14128,7 +14129,7 @@ struct Viewer {
     }
     void trim_sprites()
     {
-#if defined(__vita__)
+#if TS_CONSOLE
         // 44 MB (26 to 2026-10-27): with the heap at 224 MB and peaking at 120-167 MB, there's
         // room; at 26 the sprites for more than one view didn't fit, and the trims let go of
         // nearly everything not on screen (the test11 log: 23.5 of 26.6 MB at once), read back
@@ -16680,7 +16681,7 @@ struct Viewer {
                                 (unsigned long)n[4], (unsigned long)kb[4], (unsigned long)warm_reads.size(),
                                 (unsigned long)game_reads.size(), (unsigned long)house_reads.size());
             }
-#if defined(__vita__)
+#if TS_CONSOLE
             {   // (the new view's fill-in backs off over this much decoded: the trim's 16 MB budget and half again)
                 static const size_t limit = std::getenv("TS_FRESH_SPRITE_MB") ? size_t(std::atoi(std::getenv("TS_FRESH_SPRITE_MB"))) << 20
                                                                                : size_t(24) << 20;
@@ -16998,7 +16999,7 @@ struct Viewer {
             up_draw += ms_since(up_t);
             up_t = Clock::now();
         }
-#if !defined(__vita__)
+#if !TS_CONSOLE
         if (cheat_typing) {   // the cheat box (on the Vita the console's own keyboard shows instead)
             const ts::Font &font = ts::ui_font();
             const int line = font.line_height(), bw = std::min(view_w - 40, 560), bx = (view_w - bw) / 2, by = line + 30;
@@ -17968,7 +17969,7 @@ struct Viewer {
                 }
                 if (d.type == 3) {   // a name asked for (the baby's, a pet's): typed into the box, OK keeps it
                     view.text_entry = true;
-#if defined(__vita__)
+#if TS_CONSOLE
                     view.message += ts::tr("\n(Square: the keyboard)");
 #endif
                     SDL_StartTextInput();
@@ -20039,7 +20040,7 @@ const char *kHelp = R"(controls
 // events, HIT and mixer as when playing), written as a 16-bit stereo WAV, with
 // how loud it got: the peak, clamped samples and quiet seconds per second.
 // PC only (vita-elf-create crashes on the Vita build with it in).
-#if !defined(__vita__)
+#if !TS_CONSOLE
 bool record_sound(Viewer &v, ts::Content &content, const std::string &path, int seconds)
 {
     v.sounds = std::make_unique<ts::SoundLibrary>(content);
@@ -20489,7 +20490,7 @@ int main(int argc, char **argv)
     // big one past the region goes to the heap. Over a 47-minute session without it the heap's
     // biggest piece fell to ~1 MB and the game froze; with it, after half an hour, the heap's was
     // 32 MB and the region's 6.5-10, nothing ran out, Solana at 30 fps (2026-10-29).
-#if defined(__vita__)
+#if TS_CONSOLE
     const int region_mb = std::getenv("TS_BIG_REGION") ? std::atoi(std::getenv("TS_BIG_REGION")) : 152;   // (136 to 2026-11-18: the heap's note)
 #else
     const int region_mb = 0;   // (the PC's allocations are memory_probe.cpp's)
@@ -20510,7 +20511,7 @@ int main(int argc, char **argv)
                     (unsigned long)(g_big_min >> 10), g_big_spill ? ", spilling to the heap" : "",
                     g_big.ready() ? "" : ": couldn't be had");
     }
-#if defined(__vita__) && defined(TS_TITLE_ID)
+#if TS_CONSOLE && defined(TS_TITLE_ID)
     // RetroFlow Launcher shows a homebrew's bubble icon unless its covers folder has a picture named for the
     // app's title ID (or its name): ux0:/data/RetroFlow/COVERS/Homebrew/, and "Sony - PlayStation Vita" for one
     // the player moved to the Vita category (its docs/FAQs.md, "Custom covers"; index.lua's scan). The VPK
@@ -20752,7 +20753,7 @@ int main(int argc, char **argv)
     // The game's own font: its bitmap Comic Sans from the install (UIGraphics.far); else the
     // font file the owner made (tools/make_font_file.py); else the embedded one.
     ts::set_ui_font_game(game.u8string());
-#if defined(__vita__)
+#if TS_CONSOLE
     ts::set_ui_font_file(TS_CARD_APP "/ui/font.bin");
 #else
     if (char *base = SDL_GetBasePath()) {
@@ -20766,7 +20767,7 @@ int main(int argc, char **argv)
     // else the game's own (Other/setup.bmp, 800 x 600) at the screen's height.
     ts::Image wide_splash;
     {
-#if defined(__vita__)
+#if TS_CONSOLE
         const std::string ui_dir = TS_CARD_APP "/ui/";
 #else
         std::string ui_dir;
@@ -20778,7 +20779,7 @@ int main(int argc, char **argv)
         std::vector<uint8_t> bytes;
         std::string bmp_err;
         bool have_splash = !ui_dir.empty() && ts::read_file(ui_dir + "splash.bmp", bytes);
-#if defined(__vita__)
+#if TS_CONSOLE
         if (!have_splash)   // the VPK's own (app0:ui)
             have_splash = ts::read_file(TS_CARD_BUNDLE "/splash.bmp", bytes);
 #endif
@@ -20793,7 +20794,7 @@ int main(int argc, char **argv)
     // The language first (Options > Game > Language, kept in options.txt beside the saves: the
     // game's strings are read in it from here on, ui/lang.h).
     {
-#if defined(__vita__)
+#if TS_CONSOLE
         std::string options_file = TS_CARD_APP "/options.txt";
 #else
         char *base = SDL_GetBasePath();
@@ -20804,7 +20805,7 @@ int main(int argc, char **argv)
             options_file = (fs::u8path(dir).parent_path() / "options.txt").u8string();
         const char *forced = std::getenv("TS_LANGUAGE");   // debug: a language code (1 English, 3 French ...)
         uint8_t code = forced ? uint8_t(std::atoi(forced)) : ts::language_in_options(options_file);
-#if !defined(__vita__)   // (the PC: only for its picture, TS_LANG_PICK_SHOT=<file.png> [TS_LANG_PICK=<code> pointed])
+#if !TS_CONSOLE   // (the PC: only for its picture, TS_LANG_PICK_SHOT=<file.png> [TS_LANG_PICK=<code> pointed])
         if (!std::getenv("TS_LANG_PICK_SHOT"))
             code = code ? code : uint8_t(1);
         else if (!forced)
@@ -20900,7 +20901,7 @@ int main(int argc, char **argv)
                 ts::draw_rich(ui, 8, height - line - 6, ts::tr_in(at, kHints), 0xffc8c8c8u, own);
                 splash_renderer.prepare(ui);
                 splash_renderer.draw(ui, width, height, 0, 0, 1.0f);
-#if !defined(__vita__)
+#if !TS_CONSOLE
                 if (const char *to = std::getenv("TS_LANG_PICK_SHOT")) {   // its picture, and out
                     save_shot(to, width, height);
                     return 0;
@@ -21137,7 +21138,7 @@ int main(int argc, char **argv)
         splash(s && !s->empty() ? *s : std::string(kProgress[progress_at]), detail);
         progress_at++;
     };
-#if defined(__vita__)
+#if TS_CONSOLE
     // No game files on the card (a first install not finished): said on the screen, not just in
     // the log, until a button is pressed (the app quitting with nothing shown looked like a crash).
     if (std::error_code game_ec; !fs::exists(game / "GameData" / "UIText.iff", game_ec)) {
@@ -21172,7 +21173,7 @@ int main(int argc, char **argv)
     auto t = Clock::now();
     // The index is kept beside the program (PC) or in the app's own folder
     // (Vita), never in the game's folders.
-#if defined(__vita__)
+#if TS_CONSOLE
     std::error_code mkdir_ec;
     fs::create_directories(TS_CARD_APP, mkdir_ec);
     const std::string cache = TS_CARD_APP "/" + index_cache_name();
@@ -21195,7 +21196,7 @@ int main(int argc, char **argv)
                     made.ms, (unsigned long)made.files_read, (unsigned long)(made.bytes / 1024));
     }
     {   // Added content (custom objects; what came with a shared lot): a folder of the engine's own, read each start.
-#if defined(__vita__)
+#if TS_CONSOLE
         const std::string downloads = TS_CARD_APP "/Downloads";
 #else
         const char *given = std::getenv("TS_DOWNLOADS"), *saves = std::getenv("TS_SAVE_DIR");
@@ -21206,7 +21207,7 @@ int main(int argc, char **argv)
         if (added)
             std::printf("added content: %d objects from %s in %.0f ms\n", added, downloads.c_str(), ms_since(t2));
     }
-#if !defined(__vita__)   // (PC only: the Vita's program is at the size its tools take)
+#if !TS_CONSOLE   // (PC only: the Vita's program is at the size its tools take)
     if (const char *steps = std::getenv("TS_BIG_TEST")) {   // debug: the big allocations' region tried hard
         // Random big allocations and frees in a 64 MB region, each block's ends tagged and checked,
         // the blocks walked every 1000 steps; all freed at the end must leave the region whole.
@@ -22292,7 +22293,7 @@ int main(int argc, char **argv)
     // Remastered interface pictures (ui_art.h): beside the saves; on the Vita, if the card has
     // none there, the VPK's own (app0:ui).
     v.art.remaster_dir = (fs::u8path(save_dir).parent_path() / "ui").u8string();
-#if defined(__vita__)
+#if TS_CONSOLE
     {
         std::error_code ui_ec;
         if (!fs::exists(fs::u8path(v.art.remaster_dir) / "people_1.bmp", ui_ec) &&
@@ -22538,7 +22539,7 @@ int main(int argc, char **argv)
             v.family.tap(11);
         }
     }
-#if !defined(__vita__)
+#if !TS_CONSOLE
     // debug (TS_ITEM_PICTURES=<file of guids in hex, one a line>, with --shot): each one's picture as the
     // inventory tab draws it (dialog_object_picture, 34), on a sheet at <shot>.items.png, 20 a row in the
     // tab's boxes, and a line each: place, guid, name, size, a sum of its pixels (the same sum: the same picture).
@@ -22958,7 +22959,7 @@ int main(int argc, char **argv)
                 v.vm->start_trip(*sim, v.hood.travel.from_house);
                 trip_back = 0;
             }
-#if !defined(__vita__)   // (PC only: the Vita's program is at the size its tools take)
+#if !TS_CONSOLE   // (PC only: the Vita's program is at the size its tools take)
         // debug (TS_ABANDON_AT=<tick>): on a trip's lot from that tick, the visit abandoned ("Go to the
         // neighbourhood", "Leaving?" answered OK) and the family's home opened from the map, as a player
         // does who doesn't call the taxi home.
@@ -22999,7 +23000,7 @@ int main(int argc, char **argv)
                             v.vm->clock.hours, v.vm->clock.minutes, int(e->motives[9]), double(e->exact_need[3]), e->x16 / 16.0,
                             e->y16 / 16.0, where.c_str());
             }
-#if !defined(__vita__)
+#if !TS_CONSOLE
         // debug (TS_WATCH=<routine name>, TS_WATCH_FROM=<tick>, TS_WATCH_LINES=<n>): that routine's instructions
         // printed as they run, on whichever lot is open then (run_vm's `watch`, through the viewer's own trips).
         static const char *const watch_name = std::getenv("TS_WATCH");
@@ -23010,7 +23011,7 @@ int main(int argc, char **argv)
                 v.vm->watch_lines = std::getenv("TS_WATCH_LINES") ? std::atoi(std::getenv("TS_WATCH_LINES")) : 2000;
             }
 #endif
-#if !defined(__vita__)
+#if !TS_CONSOLE
         // debug (TS_GIVE_TOKEN="<tick>:<kind>:<guid hex>[:<count>[:<sim name part>]],..."): at that tick the Sim
         // named (else the selected one) is given that token, as a purchase leaves it. (TS_TOKENS_EVERY=<ticks>:
         // every Sim's inventory listed, on whichever lot is open: the inventories across trips and saves.)
@@ -24318,7 +24319,7 @@ int main(int argc, char **argv)
             std::printf("memory: atlas %d pages: %.1f MB placed, %.1f MB live (%.1f from palettes), %u places taken again, %u resets\n", v.renderer.atlas_pages(),
                         placed * 4 / 1048576.0, live * 4 / 1048576.0, palette * 4 / 1048576.0, v.renderer.atlas_reused(), v.renderer.atlas_resets());
         }
-#if !defined(__vita__)
+#if !TS_CONSOLE
         if (!wav.empty() && v.vm && !record_sound(v, content, wav, wav_seconds))
             return 1;
 #endif
@@ -24362,7 +24363,7 @@ int main(int argc, char **argv)
     std::fputs(kHelp, stdout);
     SDL_GL_SetSwapInterval(1);
     std::vector<SDL_GameController *> pads;
-#if !defined(__vita__)
+#if !TS_CONSOLE
     // Debug, the PC: TS_KEY_TEST with a "pad:" press in it: a pad of SDL's own making, so that the presses come
     // through SDL as a real pad's do (the button events, and a button read as held: Start).
     SDL_GameController *test_pad = nullptr;
@@ -24564,7 +24565,7 @@ int main(int argc, char **argv)
         v.gl_do([&] { SDL_GL_SwapWindow(window); });
     };
     auto last = Clock::now(), fps_at = Clock::now();
-#if defined(__vita__)
+#if TS_CONSOLE
     auto swapped_at = Clock::now();   // for the steady 30 fps below
 #endif
     int frames = 0;
@@ -25321,7 +25322,7 @@ int main(int argc, char **argv)
 #endif
     ts::RenderThread &render_thread = g_render;
     int &render_mode = g_render_mode;
-#if defined(__vita__)
+#if TS_CONSOLE
     constexpr int kRenderModeDefault = 3;
 #else
     constexpr int kRenderModeDefault = 0;
@@ -25369,7 +25370,7 @@ int main(int argc, char **argv)
         // same picture again and takes no input (it waits in the queue).
         const auto loop_at = Clock::now();
         v.frame_began = loop_at;
-#if defined(__vita__)
+#if TS_CONSOLE
         v.timing.between += ms_since(swapped_at);
         v.frame_deadline_on = v.deferred_reads && !std::getenv("TS_NO_DEADLINE");   // (not for shots; debug: off)
         if (const char *cap = std::getenv("TS_FRAME_CAP"))
@@ -25381,7 +25382,7 @@ int main(int argc, char **argv)
             v.timing.stale++;
         v.share_step();   // Ad hoc Share: what was chosen on its screens is done now (it may take a while: the map stays drawn)
         v.set_phase("events");
-#if defined(__vita__)
+#if TS_CONSOLE
         // The search's keyboard put away without a text sends nothing: seen gone, the typing is over.
         if (v.search_input) {
             const bool shown = SDL_IsScreenKeyboardShown(window) == SDL_TRUE;
@@ -25418,7 +25419,7 @@ int main(int argc, char **argv)
 #endif
         SDL_Event e;
         while (!stale && SDL_PollEvent(&e)) {
-#if defined(__vita__)
+#if TS_CONSOLE
             if ((v.search_input || v.search_touch_guard) &&
                 (e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP)) {
                 if (v.search_touch_guard)   // (a moment after the last of them)
@@ -25454,7 +25455,7 @@ int main(int argc, char **argv)
             }
             if (v.ui.dialog_open() && v.ui.dialog_text_entry() && !v.nbhd_open) {   // a name typed into the game's dialog
                 if (e.type == SDL_TEXTINPUT) {
-#if defined(__vita__)
+#if TS_CONSOLE
                     v.ui.dialog_entry() = latin1(e.text.text);   // the console's keyboard: the whole text, as it closes
 #else
                     if (v.ui.dialog_entry().size() < 64)
@@ -25484,7 +25485,7 @@ int main(int argc, char **argv)
                 v.end_search_input();   // (buy and build mode left)
             if (v.search_input) {   // the catalogue's search: its text
                 if (e.type == SDL_TEXTINPUT) {
-#if defined(__vita__)
+#if TS_CONSOLE
                     // The console's keyboard: the whole text, as it closes (none: a search on ends).
                     std::printf("search: the keyboard's text, %d bytes\n", int(std::strlen(e.text.text)));
                     if (const std::string text = latin1(e.text.text); !text.empty())
@@ -25516,14 +25517,14 @@ int main(int argc, char **argv)
                 }
                 if (e.type == SDL_KEYUP)
                     continue;
-#if !defined(__vita__)
+#if !TS_CONSOLE
                 if (e.type == SDL_MOUSEBUTTONDOWN)   // a click: the typing over, the click its own
                     v.end_search_input();
 #endif
             }
             if (v.cheat_typing) {   // the cheat box: typing, Enter runs it, Esc / Circle closes it
                 if (e.type == SDL_TEXTINPUT) {
-#if defined(__vita__)
+#if TS_CONSOLE
                     v.cheat_text = latin1(e.text.text);   // the console's keyboard: the whole text, as it closes
                     v.end_cheat(true);
 #else
@@ -25932,7 +25933,7 @@ int main(int argc, char **argv)
                     } else if ((k == SDLK_q) && !box) {   // Q, Ctrl+Q: the game left, its box asking to save first (ask_quit)
                         if (v.vm && !v.nbhd_open && !TS_ENV("TS_QUIT_BOX_OLD"))
                             v.ask_quit();
-#if !defined(__vita__)
+#if !TS_CONSOLE
                         else
                             running = false;
 #endif
@@ -26627,7 +26628,7 @@ int main(int argc, char **argv)
         // holds (sprites missing in pieces, the 2026-10-25/26 Vita reports) show as differences.
         static const int verify = std::getenv("TS_LAYER_VERIFY") ? std::atoi(std::getenv("TS_LAYER_VERIFY")) : 0;
         static Clock::time_point verified_at = Clock::now();
-#if defined(__vita__)
+#if TS_CONSOLE
         const bool verify_now = verify > 0 && v.timing.frames % unsigned(verify) == 0;   // (env.txt only: each is a hitch)
 #else
         const bool verify_now = verify > 0 ? v.timing.frames % unsigned(verify) == 0
@@ -26671,7 +26672,7 @@ int main(int argc, char **argv)
                 found++;
             }
         }
-#if !defined(__vita__)
+#if !TS_CONSOLE
         // Debug, the PC played live: TS_UI_SOUND_TEST="<name>:<percent>" plays that interface sound every 1.5 s at
         // that Sounds slider, six times, then leaves (its level recorded off the PC's output, beside the original's).
         if (static const char *test = std::getenv("TS_UI_SOUND_TEST"); test && v.vm) {
@@ -27087,7 +27088,7 @@ int main(int argc, char **argv)
         // Where the time went, every 5 s: the log on the Vita, the console on PC with TS_TIMING.
         v.timing.frames++;
         static auto reported = Clock::now();
-#if defined(__vita__)
+#if TS_CONSOLE
         const bool report = true;
 #else
         static const bool report = std::getenv("TS_TIMING") != nullptr;
@@ -27300,7 +27301,7 @@ int main(int argc, char **argv)
                     std::printf("%s\n", battery_line().c_str());
                 }
 #endif
-#if defined(__vita__)
+#if TS_CONSOLE
                 std::printf("memory: GPU pools (used/total): %s; vertex data %.0f KB in a frame at most, %u draws in pieces\n",
                             ts::gpu_pools().c_str(), ts::g_vertex_bytes_peak.exchange(0) / 1024.0, ts::g_draws_split.load());
                 {   // What the atlas's pages (16 MB each, 4 bytes a pixel) hold: placed, still pointed at, of those from palettes.
