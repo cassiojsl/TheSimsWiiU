@@ -65,3 +65,13 @@ LAN sharing in place of Ad hoc, and the GamePad as a second screen (the catalogu
   Wii U gets the console's ways. The blocks left on `__vita__` call the Vita's own APIs (power,
   clocks, heap, threads, Ad hoc, vitaGL): each needs a Wii U version or a stub. The PC build and
   the console simulation (`-DTS_CONSOLE_SIM`) both compile; neither was run with game data here.
+
+## Status (tested in Cemu 2.6)
+
+- `thesims.wuhb` boots in Cemu: the RPX loads, ProcUI starts, the SD card is
+  mounted and `wiiu/data/TheSimsWiiU/log.txt` is written.
+- Without `CafeGLSL.rpl` it stops, as designed, with
+  `GPU: the shader compiler wasn't found: put CafeGLSL.rpl in wiiu/libs on the SD card`.
+- Not yet tested: the GX2 renderer, input, and the game with real data.
+  Next step: run it with `CafeGLSL.rpl` (from Exzap/CafeGLSL) and your own
+  game files, then send `log.txt`.
