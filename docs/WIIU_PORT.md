@@ -46,3 +46,16 @@ built in advance, or put the renderer behind an interface of its own. `vgl*` cal
 ## Stage 4: extras
 
 LAN sharing in place of Ad hoc, and the GamePad as a second screen (the catalogues).
+
+## Progress after stage 1
+
+- The viewer builds on Linux with SDL2 + OpenGL (the same SDL2 code path as the Wii U).
+- `src/core/card_paths.h`: the console paths (`TS_CARD_GAME`, `TS_CARD_APP`, `TS_CARD_BUNDLE`) in
+  one place, with the Wii U's on the SD card (`fs:/vol/external01/wiiu/data/...`). Messages shown
+  to the player that name `ux0:` are still the Vita's wording.
+- Drawing: the Wii U's SDL2 has no OpenGL, only SDL_Renderer over GX2. The lot's depth
+  compositing writes `gl_FragDepth` and discards pixels, which SDL_Renderer can't do, so the
+  renderer needs a GX2 back end of its own (or `render/canvas.cpp`'s software drawing as a slow
+  stand-in).
+- The devkitPPC r51, wut 1.9.2, wut-tools and wiiu-sdl2 packages are on the
+  wii.leseratte10.de mirror of devkitPro (pkg.devkitpro.org refuses this environment).

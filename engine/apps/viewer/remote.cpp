@@ -1,4 +1,5 @@
 // Remote testing on the Vita: see remote.h.
+#include "core/card_paths.h"
 #include "remote.h"
 
 #include <psp2/avconfig.h>
@@ -27,7 +28,7 @@ namespace remote {
 namespace {
 
 constexpr unsigned short kPort = 1339;
-const char *const kDir = "ux0:data/TheSimsVita/test";
+const char *const kDir = TS_CARD_APP "/test";
 
 std::mutex g_mutex;
 std::condition_variable g_done;

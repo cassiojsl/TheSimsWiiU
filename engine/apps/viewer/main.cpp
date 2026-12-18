@@ -56,6 +56,7 @@
 #include <tuple>
 #include <vector>
 
+#include "core/card_paths.h"
 #include "core/bmp.h"
 #include "core/endian.h"
 #include "vm/fam_export.h"
@@ -6116,7 +6117,7 @@ struct Viewer {
             for (auto [name, img, slot] : { std::make_tuple("vita_layout.bmp", &guide_art, &guide.drawing),
                                             std::make_tuple("guide_live.bmp", &guide_shot, &guide.screenshot) })
                 if (!*slot)
-                    for (const std::string &dir : { art.remaster_dir, std::string("app0:ui") }) {
+                    for (const std::string &dir : { art.remaster_dir, std::string(TS_CARD_BUNDLE) }) {
                         std::vector<uint8_t> bytes;
                         std::string err;
                         if (!dir.empty() && ts::read_file(dir + "/" + name, bytes) &&
@@ -8049,7 +8050,7 @@ struct Viewer {
     std::string import_dir() const
     {
 #if defined(__vita__)
-        return "ux0:data/TheSimsVita/Import";
+        return TS_CARD_APP "/Import";
 #else
         if (const char *d = TS_ENV("TS_IMPORT_DIR"))
             return d;
@@ -8590,7 +8591,7 @@ struct Viewer {
     std::string export_dir() const
     {
 #if defined(__vita__)
-        return "ux0:data/TheSimsVita/Export";
+        return TS_CARD_APP "/Export";
 #else
         if (const char *d = TS_ENV("TS_EXPORT_DIR"))
             return d;
@@ -8606,7 +8607,7 @@ struct Viewer {
             return it->second.width ? &it->second : nullptr;
         ts::Image &out = export_images[key];
         const std::string name = "exportbtn_" + std::to_string(state + 1) + ".bmp";
-        for (const std::string &dir : { art.remaster_dir, std::string("app0:ui") }) {
+        for (const std::string &dir : { art.remaster_dir, std::string(TS_CARD_BUNDLE) }) {
             std::vector<uint8_t> bytes;
             ts::Image whole;
             std::string err;
@@ -20383,18 +20384,18 @@ int main(int argc, char **argv)
         std::setvbuf(stdout, nullptr, _IONBF, 0);
 #if defined(__vita__)
     g_clocks.set(1);   // starting up and loading: fast (the game then sets them as it needs)
-    const fs::path game = "ux0:data/TheSims";
+    const fs::path game = TS_CARD_GAME;
     // What the program prints goes to a log on the card (nothing else can show it),
     // unbuffered so that a crash leaves everything up to it.
     {
         std::error_code ec;
-        fs::create_directories("ux0:data/TheSimsVita", ec);
-        const char *log = "ux0:data/TheSimsVita/log.txt";
+        fs::create_directories(TS_CARD_APP, ec);
+        const char *log = TS_CARD_APP "/log.txt";
         // TS_LOG_OLD=1 and TS_LOG_CAP_OLD=1 in env.txt (the file is looked at for them here, ahead of the lines
         // further down that take the other settings from it: the log comes first).
         bool log_old = false, log_cap_old = false;
 #if !defined(TS_PUBLIC)
-        if (FILE *f = std::fopen("ux0:data/TheSimsVita/env.txt", "r")) {
+        if (FILE *f = std::fopen(TS_CARD_APP "/env.txt", "r")) {
             char line[256];
             while (std::fgets(line, sizeof line, f)) {
                 log_old = log_old || std::strncmp(line, "TS_LOG_OLD=1", 12) == 0;
@@ -20407,7 +20408,7 @@ int main(int argc, char **argv)
         // oldest there dropped past 50 (core/log_keep.h: the newest is always the one kept; it was the one lost
         // once the folder was full). What that did is said at the head of this session's log, below.
         // TS_LOG_CAP_OLD=1: kept only while the folder has room, as before.
-        const std::vector<std::string> log_kept = ts::keep_last_log(log, "ux0:data/TheSimsVita/logs", 50, log_cap_old);
+        const std::vector<std::string> log_kept = ts::keep_last_log(log, TS_CARD_APP "/logs", 50, log_cap_old);
         if (FILE *f = std::fopen(log, "w"))
             std::fclose(f);
         // Buffered, written out by a thread of its own four times a second: unbuffered, each
@@ -20462,7 +20463,7 @@ int main(int argc, char **argv)
     // Debug settings on the card (no environment there): ux0:data/TheSimsVita/env.txt, a
     // NAME=value a line (the TS_ switches the PC takes from the environment). Not in public
     // releases (a stray env.txt can't change how they run).
-    if (FILE *f = std::fopen("ux0:data/TheSimsVita/env.txt", "r")) {
+    if (FILE *f = std::fopen(TS_CARD_APP "/env.txt", "r")) {
         char line[256];
         while (std::fgets(line, sizeof line, f)) {
             std::string l = line;
@@ -20519,7 +20520,7 @@ int main(int argc, char **argv)
     {
         std::vector<uint8_t> cover;
         std::error_code rf_ec;
-        if (ts::read_file("app0:ui/retroflow_cover.png", cover) && !cover.empty())
+        if (ts::read_file(TS_CARD_BUNDLE "/retroflow_cover.png", cover) && !cover.empty())
             for (const char *folder : { "Homebrew", "Sony - PlayStation Vita" }) {
                 const std::string dir = std::string("ux0:data/RetroFlow/COVERS/") + folder;
                 const std::string to = dir + "/" TS_TITLE_ID ".png";
@@ -20752,7 +20753,7 @@ int main(int argc, char **argv)
     // font file the owner made (tools/make_font_file.py); else the embedded one.
     ts::set_ui_font_game(game.u8string());
 #if defined(__vita__)
-    ts::set_ui_font_file("ux0:data/TheSimsVita/ui/font.bin");
+    ts::set_ui_font_file(TS_CARD_APP "/ui/font.bin");
 #else
     if (char *base = SDL_GetBasePath()) {
         ts::set_ui_font_file(std::string(base) + "ui/font.bin");
@@ -20766,7 +20767,7 @@ int main(int argc, char **argv)
     ts::Image wide_splash;
     {
 #if defined(__vita__)
-        const std::string ui_dir = "ux0:data/TheSimsVita/ui/";
+        const std::string ui_dir = TS_CARD_APP "/ui/";
 #else
         std::string ui_dir;
         if (char *base = SDL_GetBasePath()) {
@@ -20779,7 +20780,7 @@ int main(int argc, char **argv)
         bool have_splash = !ui_dir.empty() && ts::read_file(ui_dir + "splash.bmp", bytes);
 #if defined(__vita__)
         if (!have_splash)   // the VPK's own (app0:ui)
-            have_splash = ts::read_file("app0:ui/splash.bmp", bytes);
+            have_splash = ts::read_file(TS_CARD_BUNDLE "/splash.bmp", bytes);
 #endif
         if (have_splash)
             ts::decode_bmp(bytes.data(), bytes.size(), wide_splash, bmp_err);
@@ -20793,7 +20794,7 @@ int main(int argc, char **argv)
     // game's strings are read in it from here on, ui/lang.h).
     {
 #if defined(__vita__)
-        std::string options_file = "ux0:data/TheSimsVita/options.txt";
+        std::string options_file = TS_CARD_APP "/options.txt";
 #else
         char *base = SDL_GetBasePath();
         std::string options_file = std::string(base ? base : "") + "options.txt";
@@ -21158,9 +21159,9 @@ int main(int argc, char **argv)
         return 1;
     }
     // (the first start indexes the card: say why it takes a while; a language's first start too)
-    progress(0, fs::exists(fs::u8path("ux0:data/TheSimsVita/" + index_cache_name()))
+    progress(0, fs::exists(fs::u8path(TS_CARD_APP "/" + index_cache_name()))
                     ? std::string()
-                    : fs::exists(fs::u8path("ux0:data/TheSimsVita/index.cache"))
+                    : fs::exists(fs::u8path(TS_CARD_APP "/index.cache"))
                     ? std::string(ts::tr("The first start in a new language indexes the game's files again: a few minutes."))
                     : std::string(ts::tr("The first start indexes the game's files: a few minutes from a memory card.")));
 #else
@@ -21173,9 +21174,9 @@ int main(int argc, char **argv)
     // (Vita), never in the game's folders.
 #if defined(__vita__)
     std::error_code mkdir_ec;
-    fs::create_directories("ux0:data/TheSimsVita", mkdir_ec);
-    const std::string cache = "ux0:data/TheSimsVita/" + index_cache_name();
-    const std::string save_dir = "ux0:data/TheSimsVita/saves";
+    fs::create_directories(TS_CARD_APP, mkdir_ec);
+    const std::string cache = TS_CARD_APP "/" + index_cache_name();
+    const std::string save_dir = TS_CARD_APP "/saves";
 #else
     char *base = SDL_GetBasePath();
     const std::string cache = std::string(base ? base : "") + index_cache_name();
@@ -21195,7 +21196,7 @@ int main(int argc, char **argv)
     }
     {   // Added content (custom objects; what came with a shared lot): a folder of the engine's own, read each start.
 #if defined(__vita__)
-        const std::string downloads = "ux0:data/TheSimsVita/Downloads";
+        const std::string downloads = TS_CARD_APP "/Downloads";
 #else
         const char *given = std::getenv("TS_DOWNLOADS"), *saves = std::getenv("TS_SAVE_DIR");
         const std::string downloads = given ? std::string(given) : (saves ? std::string(saves) : save_dir) + "/Downloads";
@@ -22295,8 +22296,8 @@ int main(int argc, char **argv)
     {
         std::error_code ui_ec;
         if (!fs::exists(fs::u8path(v.art.remaster_dir) / "people_1.bmp", ui_ec) &&
-            fs::exists("app0:ui/people_1.bmp", ui_ec))
-            v.art.remaster_dir = "app0:ui";
+            fs::exists(TS_CARD_BUNDLE "/people_1.bmp", ui_ec))
+            v.art.remaster_dir = TS_CARD_BUNDLE;
     }
 #endif
     stage("the window and renderer");
