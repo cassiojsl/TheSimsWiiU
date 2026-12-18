@@ -152,6 +152,15 @@ uint32_t stick(float x, float y)
     return kBlack;
 }
 
+// A face button for a letter (the Wii U's A, B, X, Y): a black disc with a grey rim.
+uint32_t face_disc(float x, float y)
+{
+    const float d = std::hypot(x - 0.5f, y - 0.5f);
+    if (d > 0.49f)
+        return 0;
+    return d > 0.43f ? kRim : kBlack;
+}
+
 // A pill for a lettered button (L, R, START, SELECT): black, grey rim.
 Image pill(int w, int h)
 {
@@ -194,7 +203,23 @@ bool picture(const std::string &tag, Picture &out)
         return make("pill " + std::to_string(w), [&] { return pill(w, kSize); });
     };
     out = Picture();
-    if (tag == "cross") out.image = round_button(cross);
+#if defined(__WIIU__)
+    // The GamePad's buttons: lettered face buttons (SDL reads them by their letters, so Cross is
+    // A, Circle B, Square X and Triangle Y), + and - for Start and Select.
+    auto face = [&](const char *letter) {
+        out.label = letter;
+        return make("face", [&] { return render(kSize, kSize, face_disc); });
+    };
+    if (tag == "cross") out.image = face("A");
+    else if (tag == "circle") out.image = face("B");
+    else if (tag == "square") out.image = face("X");
+    else if (tag == "triangle") out.image = face("Y");
+    else if (tag == "start") out.image = lettered("+");
+    else if (tag == "select") out.image = lettered("-");
+#else
+    if (false) {}
+#endif
+    else if (tag == "cross") out.image = round_button(cross);
     else if (tag == "circle") out.image = round_button(circle);
     else if (tag == "square") out.image = round_button(square);
     else if (tag == "triangle") out.image = round_button(triangle);

@@ -10,6 +10,8 @@
 #include <sysapp/launch.h>
 #include <whb/proc.h>
 
+#include <SDL.h>
+
 #include <cstdlib>
 
 #include <cstdio>
@@ -30,6 +32,8 @@ void start()
     // However the program ends (main returning early, exit()), it goes back to the system's
     // way: a title that just exits leaves the console on a black screen.
     std::atexit(stop);
+    // The buttons by their letters (A is A, the Vita's Cross), as ui/buttons.cpp draws them.
+    SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "1");
     std::error_code ec;
     std::filesystem::create_directories(TS_CARD_APP, ec);
     // What the program prints goes to the card (nothing else shows it), flushed as it goes.

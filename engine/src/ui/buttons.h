@@ -1,4 +1,4 @@
-// The Vita's buttons as small pictures, drawn here (no console artwork): black
+// The Vita's buttons (the Wii U GamePad's in a Wii U build) as small pictures, drawn here (no console artwork): black
 // buttons with white symbols, like the console's own, and text with them inline.
 // A button goes in a string as a tag:
 //

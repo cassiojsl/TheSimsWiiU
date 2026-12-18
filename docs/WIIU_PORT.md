@@ -82,5 +82,9 @@ LAN sharing in place of Ad hoc, and the GamePad as a second screen (the catalogu
 - Quitting goes back the system's way: the GPU is shut down, the Wii U Menu asked for
   (SYSLaunchMenu) and ProcUI run until the title may end, from any way the program ends
   (atexit). Cemu keeps the last frame there; a console goes to the menu.
+- Button pictures (ui/buttons.cpp): the GamePad's lettered A, B, X, Y for the Vita's Cross,
+  Circle, Square and Triangle, + and - for Start and Select (`docs/wiiu_cemu_buttons.png`).
+  SDL is told to read the buttons by their letters (SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS),
+  so the picture and the button always agree.
 - Not yet tested: input past these screens, and the game with real data (the
   game files are needed: see the README).
