@@ -6644,7 +6644,8 @@ struct Viewer {
             if (const ts::IffChunk *b = iff.find("BMP_", uint16_t(id)))
                 into->assign(file.begin() + std::ptrdiff_t(b->offset), file.begin() + std::ptrdiff_t(b->offset + b->size));
         if (const ts::IffChunk *t = iff.find("THMB", 512); t && t->size >= 20) {
-            std::memcpy(out.thmb, file.data() + t->offset, sizeof out.thmb);
+            for (int k = 0; k < 5; k++)   // little-endian in the file (a big-endian console: core/endian.h)
+                out.thmb[k] = int32_t(ts::load_le32(file.data() + t->offset + size_t(k) * 4));
             out.has_thmb = true;
         }
         if (const ts::IffChunk *c = iff.find("SIMI", 1))
@@ -21125,7 +21126,7 @@ int main(int argc, char **argv)
                 const int due = int(ms_since(started) / (1000.0 / 30));
                 for (; shown < due && at + 4 <= pak.size(); shown++) {
                     uint32_t len = 0;
-                    std::memcpy(&len, pak.data() + at, 4);
+                    len = ts::load_le32(pak.data() + at);
                     if (len == 0 || at + 4 + len > pak.size()) {
                         at = pak.size();
                         break;
