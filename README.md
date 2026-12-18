@@ -1,16 +1,5 @@
-# The Sims for Wii U (unofficial port)
-
-This branch is a work-in-progress port of the game to the **Nintendo Wii U**. It is based on
-[The Sims for PS Vita](https://github.com/marcocatena/TheSimsVita-release) by
-[marcocatena](https://github.com/marcocatena), whose engine source this branch builds on: the
-same engine, with a GX2 renderer, the GamePad's controls and the Wii U's paths and system
-calls added. It builds an RPX and a WUHB with devkitPro and wut, starts and draws in Cemu,
-but has not yet been played with the game's files. As on the Vita, you need your own copy of
-the game. Build steps and status: [docs/WIIU_PORT.md](docs/WIIU_PORT.md).
-
-The original README follows.
-
----
+> **Wii U port:** this branch is a work-in-progress port of this engine to the Nintendo Wii U,
+> based on the [Vita port](https://github.com/marcocatena/TheSimsVita-release).
 
 # The Sims for PS Vita: source code
 
