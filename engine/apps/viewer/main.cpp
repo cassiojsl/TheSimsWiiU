@@ -25416,7 +25416,11 @@ int main(int argc, char **argv)
 #endif
     ts::RenderThread &render_thread = g_render;
     int &render_mode = g_render_mode;
-#if TS_CONSOLE
+#if defined(__WIIU__)
+    // GX2's commands go to the command buffer of the core that set it up (gx2gl::init, on the main thread):
+    // drawn from another thread, the first frame's swap waited for ever (Cemu, 2026-12-18).
+    constexpr int kRenderModeDefault = 0;
+#elif TS_CONSOLE
     constexpr int kRenderModeDefault = 3;
 #else
     constexpr int kRenderModeDefault = 0;
