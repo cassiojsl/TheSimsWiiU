@@ -1205,9 +1205,11 @@ void glBufferData(GLenum, GLsizeiptr size, const void *data, GLenum)
 
 namespace ts::gx2gl {
 
+bool gfx_up = false;
+
 bool init(int width, int height, const char **error)
 {
-    if (!WHBGfxInit()) {
+    if (!(gfx_up = WHBGfxInit())) {
         *error = "the GPU couldn't be started (WHBGfxInit)";
         return false;
     }
@@ -1330,6 +1332,9 @@ void drc_to_view(float x, float y, float &vx, float &vy)
 
 void shutdown()
 {
+    if (!gfx_up)
+        return;
+    gfx_up = false;
     GX2DrawDone();
     WHBGfxShutdown();
 }

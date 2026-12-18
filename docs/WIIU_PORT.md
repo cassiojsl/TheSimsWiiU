@@ -77,5 +77,10 @@ LAN sharing in place of Ad hoc, and the GamePad as a second screen (the catalogu
 - Colours: the engine's pixels and vertex colours are uint32_t 0xAABBGGRR words, so on the
   big-endian Espresso gx2gl reverses them on upload and in glReadPixels, and reads vertex
   colours with a W, Z, Y, X component map.
-- Not yet tested: input past the first screen, and the game with real data (the
+- Input (Cemu, GamePad mapped to the keyboard): the D-pad changes the language and A picks
+  it; with no game files, the next screen names the SD card's folder and says A, and A quits.
+- Quitting goes back the system's way: the GPU is shut down, the Wii U Menu asked for
+  (SYSLaunchMenu) and ProcUI run until the title may end, from any way the program ends
+  (atexit). Cemu keeps the last frame there; a console goes to the menu.
+- Not yet tested: input past these screens, and the game with real data (the
   game files are needed: see the README).

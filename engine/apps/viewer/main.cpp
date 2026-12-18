@@ -21181,8 +21181,29 @@ int main(int argc, char **argv)
             if (SDL_IsGameController(i))
                 SDL_GameControllerOpen(i);
         for (bool quit = false; !quit;) {
+#if defined(__WIIU__)
+            // The Vita's words, said the Wii U's way: the SD card's folder, and A for Cross.
+            auto wiiu_words = [](std::string t) {
+                for (const char *from : { "ux0:data/TheSims" }) {
+                    for (size_t at; (at = t.find(from)) != std::string::npos;)
+                        t.replace(at, std::strlen(from), "SD:/wiiu/data/TheSims");
+                }
+                for (const char *from : { "Cross", "Croix", "Kreuz", "Kruis", "Kryds", "Kryss", "bot\xe3o X", "Premi X", "Pulsa X" }) {
+                    const size_t at = t.find(from);
+                    if (at != std::string::npos) {
+                        const std::string f = from;
+                        const size_t x = f.rfind(' ');
+                        t.replace(at, f.size(), (x == std::string::npos ? std::string() : f.substr(0, x + 1)) + "A");
+                    }
+                }
+                return t;
+            };
+            splash_frame(wiiu_words(ts::tr("Copy your game's folders there (see the install guide). Press Cross to quit.")),
+                         wiiu_words(ts::tr("The Sims' files weren't found in ux0:data/TheSims")), {}, 1);
+#else
             splash_frame(ts::tr("Copy your game's folders there (see the install guide). Press Cross to quit."),
                          ts::tr("The Sims' files weren't found in ux0:data/TheSims"), {}, 1);
+#endif
             // The face buttons or a tap: not Start (held for the system's screenshot, START + PS).
             SDL_Event e;
             while (SDL_PollEvent(&e))

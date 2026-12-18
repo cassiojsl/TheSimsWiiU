@@ -5,7 +5,12 @@
 #include "core/card_paths.h"
 #include "gfx/gx2gl.h"
 
+#include <coreinit/foreground.h>
+#include <proc_ui/procui.h>
+#include <sysapp/launch.h>
 #include <whb/proc.h>
+
+#include <cstdlib>
 
 #include <cstdio>
 #include <filesystem>
@@ -15,12 +20,16 @@ namespace ts::wiiu {
 namespace {
 int view_w = 960, view_h = 544;
 bool quit_sent = false;
+bool stopped = false;
 int fake_window, fake_context;
 } // namespace
 
 void start()
 {
     WHBProcInit();
+    // However the program ends (main returning early, exit()), it goes back to the system's
+    // way: a title that just exits leaves the console on a black screen.
+    std::atexit(stop);
     std::error_code ec;
     std::filesystem::create_directories(TS_CARD_APP, ec);
     // What the program prints goes to the card (nothing else shows it), flushed as it goes.
@@ -58,8 +67,18 @@ void drawable_size(int *w, int *h)
 
 void stop()
 {
+    if (stopped)
+        return;
+    stopped = true;
     std::fflush(stdout);
     ts::gx2gl::shutdown();
+    // Quitting on its own (not the HOME menu's close): ask for the Wii U Menu, then let ProcUI
+    // run until the system says the title may end.
+    if (WHBProcIsRunning()) {
+        SYSLaunchMenu();
+        while (WHBProcIsRunning()) {
+        }
+    }
     WHBProcShutdown();
 }
 
