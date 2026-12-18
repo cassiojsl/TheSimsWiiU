@@ -92,6 +92,15 @@ if(WIIU)
         DEPENDS ${TS_VIEWER_SOURCES} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/build_number.cmake
         VERBATIM)
     add_library(ts_gfx STATIC src/gfx/gl.cpp src/gfx/gx2gl.cpp src/gfx/sprite_renderer.cpp src/gfx/lot_layer.cpp)
+    # CafeGLSL (github.com/Exzap/CafeGLSL), the GLSL compiler for GX2, as a static portlib:
+    # build it with its cafecompiler/compile_for_cafe.sh and put it in portlibs/wiiu.
+    find_package(cafeglsl CONFIG QUIET)
+    if(TARGET cafeglsl::cafeglsl)
+        target_link_libraries(ts_gfx PUBLIC cafeglsl::cafeglsl)
+    else()
+        find_library(TS_CAFEGLSL cafeglsl REQUIRED)
+        target_link_libraries(ts_gfx PUBLIC ${TS_CAFEGLSL} -Wl,--gc-sections)
+    endif()
     target_link_libraries(ts_gfx PUBLIC ts_engine SDL2::SDL2)
     add_executable(thesims apps/viewer/main.cpp apps/viewer/lot_ui.cpp apps/viewer/buy_ui.cpp apps/viewer/controls_guide.cpp
         apps/viewer/family_ui.cpp apps/viewer/head_art.cpp apps/viewer/memory_probe.cpp apps/viewer/big_blocks.cpp

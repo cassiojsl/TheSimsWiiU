@@ -14,7 +14,7 @@
 #include "gfx/gx2gl.h"
 
 #include <coreinit/cache.h>
-#include <coreinit/dynload.h>
+#include <cafeglsl/CafeGLSLCompiler.h>
 #include <coreinit/memdefaultheap.h>
 #include <gx2/clear.h>
 #include <gx2/context.h>
@@ -42,31 +42,11 @@
 
 namespace {
 
-// --- CafeGLSL (https://github.com/Exzap/CafeGLSL): a GLSL compiler for GX2, a library loaded
-// at run time from the SD card (wiiu/libs/CafeGLSL.rpl).
-using CompileVertex = GX2VertexShader *(*)(const char *source, char *log, int log_size, int flags);
-using CompilePixel = GX2PixelShader *(*)(const char *source, char *log, int log_size, int flags);
-using FreeVertex = void (*)(GX2VertexShader *);
-using FreePixel = void (*)(GX2PixelShader *);
-CompileVertex glsl_vertex = nullptr;
-CompilePixel glsl_pixel = nullptr;
-FreeVertex glsl_free_vertex = nullptr;
-FreePixel glsl_free_pixel = nullptr;
-
+// --- CafeGLSL (https://github.com/Exzap/CafeGLSL): a GLSL compiler for GX2, linked in as
+// a static library, so nothing has to be put on the SD card for it.
 bool glsl_init()
 {
-    OSDynLoad_Module module = nullptr;
-    if (OSDynLoad_Acquire("~/wiiu/libs/CafeGLSL.rpl", &module) != OS_DYNLOAD_OK)
-        return false;
-    void (*init)() = nullptr;
-    OSDynLoad_FindExport(module, OS_DYNLOAD_EXPORT_FUNC, "InitGLSLCompiler", reinterpret_cast<void **>(&init));
-    OSDynLoad_FindExport(module, OS_DYNLOAD_EXPORT_FUNC, "CompileVertexShader", reinterpret_cast<void **>(&glsl_vertex));
-    OSDynLoad_FindExport(module, OS_DYNLOAD_EXPORT_FUNC, "CompilePixelShader", reinterpret_cast<void **>(&glsl_pixel));
-    OSDynLoad_FindExport(module, OS_DYNLOAD_EXPORT_FUNC, "FreeVertexShader", reinterpret_cast<void **>(&glsl_free_vertex));
-    OSDynLoad_FindExport(module, OS_DYNLOAD_EXPORT_FUNC, "FreePixelShader", reinterpret_cast<void **>(&glsl_free_pixel));
-    if (!init || !glsl_vertex || !glsl_pixel)
-        return false;
-    init();
+    InitGLSLCompiler();
     return true;
 }
 
@@ -421,8 +401,9 @@ void make_fetch(Program &p, const std::map<std::string, GLuint> &binds)
             s.mask = GX2_COMP_MAP(GX2_SQ_SEL_X, GX2_SQ_SEL_Y, GX2_SQ_SEL_0, GX2_SQ_SEL_1);
         } else {
             s.format = GX2_ATTRIB_FORMAT_UNORM_8_8_8_8;
-            s.mask = GX2_COMP_MAP(GX2_SQ_SEL_X, GX2_SQ_SEL_Y, GX2_SQ_SEL_Z, GX2_SQ_SEL_W);
-            s.endianSwap = GX2_ENDIAN_SWAP_NONE;   // bytes R, G, B, A in memory order
+            // A uint32_t 0xAABBGGRR (GpuVertex::color): bytes A, B, G, R in the Espresso's memory.
+            s.mask = GX2_COMP_MAP(GX2_SQ_SEL_W, GX2_SQ_SEL_Z, GX2_SQ_SEL_Y, GX2_SQ_SEL_X);
+            s.endianSwap = GX2_ENDIAN_SWAP_NONE;
         }
     }
     const uint32_t size = GX2CalcFetchShaderSizeEx(n, GX2_FETCH_SHADER_TESSELLATION_NONE, GX2_TESSELLATION_MODE_DISCRETE);
@@ -434,10 +415,7 @@ void make_fetch(Program &p, const std::map<std::string, GLuint> &binds)
 
 void free_program(Program &p)
 {
-    if (p.vs && glsl_free_vertex)
-        glsl_free_vertex(p.vs);
-    if (p.ps && glsl_free_pixel)
-        glsl_free_pixel(p.ps);
+    FreeShaders(p.vs, p.ps);
     gpu_free(p.fetch_program);
     p.vs = nullptr;
     p.ps = nullptr;
@@ -537,6 +515,29 @@ void flush_target(Texture &t)
         GX2Invalidate(GX2_INVALIDATE_MODE_COLOR_BUFFER, t.tex.surface.image, t.tex.surface.imageSize);
 }
 
+// The engine's RGBA pixels are uint32_t 0xAABBGGRR words (little-endian bytes R, G, B, A); on
+// the big-endian Espresso they lie in memory as A, B, G, R. A texture holds R, G, B, A bytes,
+// as the GPU writes them when drawing into it: the words are reversed on the way in and out.
+void rgba_words_to_bytes(uint8_t *dst, const uint8_t *src, size_t n)
+{
+    for (size_t i = 0; i < n; i++, dst += 4, src += 4) {
+        uint32_t v;
+        std::memcpy(&v, src, 4);
+        dst[0] = uint8_t(v);
+        dst[1] = uint8_t(v >> 8);
+        dst[2] = uint8_t(v >> 16);
+        dst[3] = uint8_t(v >> 24);
+    }
+}
+
+void bytes_to_rgba_words(uint8_t *dst, const uint8_t *src, size_t n)
+{
+    for (size_t i = 0; i < n; i++, dst += 4, src += 4) {
+        const uint32_t v = uint32_t(src[0]) | uint32_t(src[1]) << 8 | uint32_t(src[2]) << 16 | uint32_t(src[3]) << 24;
+        std::memcpy(dst, &v, 4);
+    }
+}
+
 bool make_texture(Texture &t, int w, int h, GLenum format, bool render_target)
 {
     if (t.made) {
@@ -590,8 +591,12 @@ void upload(Texture &t, int x0, int y0, int w, int h, GLenum format, const void 
         const int ty = y0 + y;
         if (ty < 0 || ty >= int(t.tex.surface.height))
             continue;
-        std::memcpy(base + size_t(ty) * dst_pitch + size_t(x0) * size_t(t.bpp), src + size_t(y) * src_pitch,
-                    size_t(w) * size_t(bpp));
+        uint8_t *dst = base + size_t(ty) * dst_pitch + size_t(x0) * size_t(t.bpp);
+        const uint8_t *row = src + size_t(y) * src_pitch;
+        if (bpp == 4)
+            rgba_words_to_bytes(dst, row, size_t(w));
+        else
+            std::memcpy(dst, row, size_t(w));
     }
     GX2Invalidate(GX2_INVALIDATE_MODE_CPU_TEXTURE, base, t.tex.surface.imageSize);
 }
@@ -827,7 +832,10 @@ void glReadPixels(GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, GLenum,
             if (sx < 0 || sx >= int(s.width))
                 continue;
             const uint8_t *px = base + (size_t(sy) * s.pitch + size_t(sx)) * 4;
-            std::memcpy(out + size_t(row) * out_pitch + size_t(col) * bpp, px, size_t(bpp));
+            if (bpp == 4)
+                bytes_to_rgba_words(out + size_t(row) * out_pitch + size_t(col) * 4, px, 1);
+            else
+                std::memcpy(out + size_t(row) * out_pitch + size_t(col) * bpp, px, size_t(bpp));
         }
     }
 }
@@ -946,26 +954,17 @@ void glLinkProgram(GLuint program)
     for (GLuint id : p->shaders)
         if (Shader *s = find(shaders, id))
             (s->type == GL_VERTEX_SHADER ? vs : fs) = s->source;
-    if (!glsl_vertex || !glsl_pixel) {
-        p->log = "the shader compiler (CafeGLSL.rpl) isn't loaded";
-        return;
-    }
     read_uniforms(*p, vs);
     read_uniforms(*p, fs);
     const std::string vs2 = rewrite(vs, true, p->attrib_bind), fs2 = rewrite(fs, false, p->attrib_bind);
-    char log[1024] = {};
-    p->vs = glsl_vertex(vs2.c_str(), log, sizeof log, 0);
-    if (!p->vs) {
-        p->log = std::string("vertex shader: ") + log;
-        std::printf("gx2gl: %s\n%s\n", p->log.c_str(), vs2.c_str());
-        return;
-    }
-    log[0] = 0;
-    p->ps = glsl_pixel(fs2.c_str(), log, sizeof log, 0);
-    if (!p->ps) {
-        p->log = std::string("pixel shader: ") + log;
-        std::printf("gx2gl: %s\n%s\n", p->log.c_str(), fs2.c_str());
-        free_program(*p);
+    char log[2048] = {};
+    // Register mode: the renderer sets its loose uniforms with GX2Set*UniformReg.
+    if (CompileShaderPair(vs2.c_str(), fs2.c_str(), GLSL_COMPILE_REGISTER, &p->vs, &p->ps, log, sizeof log,
+                          GLSL_COMPILER_FLAG_NONE) == GLSL_SHADER_MODE_ERROR) {
+        p->log = std::string("shader: ") + log;
+        std::printf("gx2gl: %s\n--- vertex\n%s\n--- pixel\n%s\n", p->log.c_str(), vs2.c_str(), fs2.c_str());
+        p->vs = nullptr;
+        p->ps = nullptr;
         return;
     }
     GX2Invalidate(GX2_INVALIDATE_MODE_CPU_SHADER, p->vs->program, p->vs->size);
@@ -1213,7 +1212,7 @@ bool init(int width, int height, const char **error)
         return false;
     }
     if (!glsl_init()) {
-        *error = "the shader compiler wasn't found: put CafeGLSL.rpl in wiiu/libs on the SD card";
+        *error = "the shader compiler didn't start";
         return false;
     }
     context = static_cast<GX2ContextState *>(gpu_alloc(sizeof(GX2ContextState), GX2_CONTEXT_STATE_ALIGNMENT));

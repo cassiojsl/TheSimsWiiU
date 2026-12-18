@@ -68,10 +68,14 @@ LAN sharing in place of Ad hoc, and the GamePad as a second screen (the catalogu
 
 ## Status (tested in Cemu 2.6)
 
-- `thesims.wuhb` boots in Cemu: the RPX loads, ProcUI starts, the SD card is
-  mounted and `wiiu/data/TheSimsWiiU/log.txt` is written.
-- Without `CafeGLSL.rpl` it stops, as designed, with
-  `GPU: the shader compiler wasn't found: put CafeGLSL.rpl in wiiu/libs on the SD card`.
-- Not yet tested: the GX2 renderer, input, and the game with real data.
-  Next step: run it with `CafeGLSL.rpl` (from Exzap/CafeGLSL) and your own
-  game files, then send `log.txt`.
+- `thesims.wuhb` boots in Cemu and draws through GX2: the first screen ("Choose your
+  language") is right, colours included (`docs/wiiu_cemu_language.png`).
+- CafeGLSL is linked in as a static library, so nothing but the game's own files has to be
+  put on the SD card. Build it once with `cafecompiler/compile_for_cafe.sh` from
+  github.com/Exzap/CafeGLSL and put `libcafeglsl.a` and its headers (`CafeGLSLCompiler.h`,
+  `cafe_gx2.h`, `gfd.h` in `include/cafeglsl/`) in `portlibs/wiiu`.
+- Colours: the engine's pixels and vertex colours are uint32_t 0xAABBGGRR words, so on the
+  big-endian Espresso gx2gl reverses them on upload and in glReadPixels, and reads vertex
+  colours with a W, Z, Y, X component map.
+- Not yet tested: input past the first screen, and the game with real data (the
+  game files are needed: see the README).
