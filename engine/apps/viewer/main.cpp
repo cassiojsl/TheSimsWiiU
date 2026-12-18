@@ -6117,8 +6117,13 @@ struct Viewer {
             // guide the game unpauses"). Now the Controls page is put back first, this line pointed, and the guide
             // shown over it: closing the guide is back on that page, and the game waits until the options are left.
             stay();
-            // Its two pictures (assets/ui_remaster: the Vita's drawing, the live screen), read the first time.
-            for (auto [name, img, slot] : { std::make_tuple("vita_layout.bmp", &guide_art, &guide.drawing),
+            // Its two pictures (assets/ui_remaster: the console's drawing, the live screen), read the first time.
+#if defined(__WIIU__)
+#define TS_GUIDE_DRAWING "wiiu_layout.bmp"
+#else
+#define TS_GUIDE_DRAWING "vita_layout.bmp"
+#endif
+            for (auto [name, img, slot] : { std::make_tuple(TS_GUIDE_DRAWING, &guide_art, &guide.drawing),
                                             std::make_tuple("guide_live.bmp", &guide_shot, &guide.screenshot) })
                 if (!*slot)
                     for (const std::string &dir : { art.remaster_dir, std::string(TS_CARD_BUNDLE) }) {
@@ -17973,7 +17978,11 @@ struct Viewer {
                 if (d.type == 3) {   // a name asked for (the baby's, a pet's): typed into the box, OK keeps it
                     view.text_entry = true;
 #if TS_CONSOLE
+#if defined(__WIIU__)
+                    view.message += ts::tr("\n(X: the keyboard)");
+#else
                     view.message += ts::tr("\n(Square: the keyboard)");
+#endif
 #endif
                     SDL_StartTextInput();
                 }
@@ -21183,22 +21192,13 @@ int main(int argc, char **argv)
         for (bool quit = false; !quit;) {
 #if defined(__WIIU__)
             // The Vita's words, said the Wii U's way: the SD card's folder, and A for Cross.
+            // The SD card's folder for the Vita's (the words name it in every language).
             auto wiiu_words = [](std::string t) {
-                for (const char *from : { "ux0:data/TheSims" }) {
-                    for (size_t at; (at = t.find(from)) != std::string::npos;)
-                        t.replace(at, std::strlen(from), "SD:/wiiu/data/TheSims");
-                }
-                for (const char *from : { "Cross", "Croix", "Kreuz", "Kruis", "Kryds", "Kryss", "bot\xe3o X", "Premi X", "Pulsa X" }) {
-                    const size_t at = t.find(from);
-                    if (at != std::string::npos) {
-                        const std::string f = from;
-                        const size_t x = f.rfind(' ');
-                        t.replace(at, f.size(), (x == std::string::npos ? std::string() : f.substr(0, x + 1)) + "A");
-                    }
-                }
+                for (size_t at; (at = t.find("ux0:data/TheSims")) != std::string::npos;)
+                    t.replace(at, std::strlen("ux0:data/TheSims"), "SD:/wiiu/data/TheSims");
                 return t;
             };
-            splash_frame(wiiu_words(ts::tr("Copy your game's folders there (see the install guide). Press Cross to quit.")),
+            splash_frame(ts::tr("Copy your game's folders there (see the install guide). Press A to quit."),
                          wiiu_words(ts::tr("The Sims' files weren't found in ux0:data/TheSims")), {}, 1);
 #else
             splash_frame(ts::tr("Copy your game's folders there (see the install guide). Press Cross to quit."),

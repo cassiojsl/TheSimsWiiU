@@ -26,6 +26,17 @@ struct VitaParts {
     static constexpr float kSelectX = 0.862f, kStartX = 0.912f, kSmallBottom = 0.825f;
 };
 
+// The parts of the Wii U GamePad's drawing (assets/ui_remaster/wiiu_layout.bmp), the same way. Its sticks are above
+// the D-pad and the face buttons, and + and - (Start and Select) under the face buttons.
+struct WiiUParts {
+    static constexpr float kLX = 0.100f, kLY = 0.023f, kRX = 0.900f;
+    static constexpr float kPadLeftX = 0.117f, kPadY = 0.439f;
+    static constexpr float kStickLX = 0.071f, kStickY = 0.233f, kStickRX = 0.933f;
+    static constexpr float kFaceRight = 0.908f, kFaceY = 0.444f;
+    static constexpr float kSmallRight = 0.826f, kPlusY = 0.624f, kMinusY = 0.722f;
+    static constexpr float kScreenX = 0.234f, kScreenW = 0.534f, kScreenMid = 0.489f;
+};
+
 // The parts of the live screen's picture (ControlsGuide::screenshot), as fractions of the screen: measured in pixels
 // on the full-size picture (960 x 544) the asset is made from.
 struct ScreenParts {
@@ -170,6 +181,86 @@ void outline(DrawList &out, int x, int y, int w, int h)
     out.sprite(rounded_box(w + 6, h + 6, 0x30fff070u, kAction), x - 3, y - 3);
 }
 
+#if defined(__WIIU__)
+// Page 1 on the Wii U: the GamePad's drawing, each button's job lined out to it as on the Vita's.
+void draw_gamepad(DrawList &out, const Frame &f, const Image *drawing)
+{
+    using P = WiiUParts;
+    const int line = ui_font().line_height();
+    const int vw = drawing ? drawing->width : 470, vh = drawing ? drawing->height : 240;
+    const int space_top = f.y + 34, space_bottom = f.pages_y - 8;
+    const int vx = f.x + (f.w - vw) / 2, vy = (space_top + space_bottom) / 2 - vh / 2;
+    if (drawing)
+        out.sprite(*drawing, vx, vy);
+    auto at = [&](float fx, float fy, int &x, int &y) {
+        x = vx + int(fx * float(vw) + 0.5f);
+        y = vy + int(fy * float(vh) + 0.5f);
+    };
+    const auto words = pad_words();
+    auto word = [&](const char *token) {
+        auto it = words.find(token);
+        return std::string(token) + " " + capital(it != words.end() ? it->second : std::string());
+    };
+    auto list4 = [&](bool left, int edge, const std::string (&rows)[4], int ax, int ay) {
+        const int pitch = line + 3, top = ay - 2 * pitch + pitch / 2;
+        int widest = 0;
+        for (const std::string &r : rows)
+            widest = std::max(widest, rich_width(r));
+        for (int k = 0; k < 4; k++)
+            draw_rich(out, left ? edge - 10 - widest : edge + 10, top + k * pitch - line / 2, rows[k], kWhite);
+        const int bar = left ? edge - 4 : edge + 4;
+        vline(out, bar, top - line / 2 + 2, top + 3 * pitch + line / 2 - 2);
+        hline(out, bar, left ? ax - 2 : ax + 2, ay);
+    };
+    const int left_edge = vx - 16, right_edge = vx + vw + 16;
+    int ax, ay;
+    // Left, top to bottom: L, the left stick, the D-pad's four.
+    at(P::kLX, P::kLY, ax, ay);
+    callout(out, word("{l}"), true, left_edge, vy - 10, ax, ay);
+    at(P::kStickLX, P::kStickY, ax, ay);
+    callout(out, std::string("{lstick} ") + tr("Move the cursor"), true, left_edge, ay, ax, ay);
+    at(P::kPadLeftX, P::kPadY, ax, ay);
+    {
+        const std::string rows[4] = { std::string("{up} ") + tr("Floor up"), std::string("{down} ") + tr("Floor down"),
+                                      std::string("{left} ") + tr("Zoom out"), std::string("{right} ") + tr("Zoom in") };
+        list4(true, left_edge, rows, ax, ay + line / 2);
+    }
+    // Right: R, the right stick, the face buttons, + and -.
+    at(P::kRX, P::kLY, ax, ay);
+    callout(out, word("{r}"), false, right_edge, vy - 10, ax, ay);
+    at(P::kStickRX, P::kStickY, ax, ay);
+    callout(out, std::string("{rstick} ") + tr("Move the view"), false, right_edge, ay, ax, ay);
+    at(P::kFaceRight, P::kFaceY, ax, ay);
+    {
+        const std::string rows[4] = { std::string("{triangle} ") + tr("Select mode"), word("{circle}"), word("{cross}"),
+                                      word("{square}") };
+        list4(false, right_edge, rows, ax, ay + line / 2);
+    }
+    at(P::kSmallRight, P::kPlusY, ax, ay);
+    callout(out, word("{start}"), false, right_edge, vy + vh + 4, ax, ay);
+    at(P::kSmallRight, P::kMinusY, ax, ay);
+    callout(out, word("{select}"), false, right_edge, vy + vh + 4 + line + 6, ax, ay);
+    // In the drawing's screen, as on the Vita's.
+    const int scr_x = vx + int(P::kScreenX * float(vw)), scr_w = int(P::kScreenW * float(vw));
+    const int scr_mid = vy + int(P::kScreenMid * float(vh));
+    std::vector<std::string> notes = { std::string("{square} {square}  ") + tr("Walls") };
+    const std::string follow = tr("Hold {cross} on the portrait: follow the Sim");
+    const size_t colon = follow.find(':');
+    if (rich_width(follow) > scr_w - 16 && colon != std::string::npos) {
+        std::string second = follow.substr(colon + 1);
+        while (!second.empty() && second.front() == ' ')
+            second.erase(second.begin());
+        notes.push_back(follow.substr(0, colon + 1));
+        notes.push_back(capital(second));
+    } else {
+        notes.push_back(follow);
+    }
+    const int pitch = line + 8, top = scr_mid - (int(notes.size()) * pitch - 8) / 2;
+    for (size_t k = 0; k < notes.size(); k++)
+        draw_rich(out, scr_x + (scr_w - rich_width(notes[k])) / 2, top + int(k) * pitch, notes[k], kWhite);
+}
+#endif
+
 } // namespace
 
 void ControlsGuide::tap(float x, float y, int w, int h)
@@ -210,6 +301,12 @@ void ControlsGuide::draw(DrawList &out, int w, int h) const
         font.draw(out, f.close_x + (f.close_w - font.width(close)) / 2, font.centred_y(f.close_y + body_top, body_h), close, kWhite);
     }
 
+#if defined(__WIIU__)
+    if (page == 0) {
+        draw_gamepad(out, f, drawing);
+        return;
+    }
+#endif
     if (page == 0) {
         using P = VitaParts;
         const int vw = drawing ? drawing->width : 528, vh = drawing ? drawing->height : 239;

@@ -86,5 +86,10 @@ LAN sharing in place of Ad hoc, and the GamePad as a second screen (the catalogu
   Circle, Square and Triangle, + and - for Start and Select (`docs/wiiu_cemu_buttons.png`).
   SDL is told to read the buttons by their letters (SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS),
   so the picture and the button always agree.
+- Words naming buttons: the two lines that named the Vita's ("(Square: the keyboard)",
+  "Press Cross to quit") have Wii U lines of their own, in every language.
+- The controls guide's first page draws the GamePad (assets/ui_remaster/wiiu_layout.bmp,
+  from a drawing the owner gave) with each button's job lined out to it (WiiUParts in
+  controls_guide.cpp). Not seen yet: the guide is opened from the game's options.
 - Not yet tested: input past these screens, and the game with real data (the
   game files are needed: see the README).
