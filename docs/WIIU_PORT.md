@@ -90,6 +90,10 @@ LAN sharing in place of Ad hoc, and the GamePad as a second screen (the catalogu
   "Press Cross to quit") have Wii U lines of their own, in every language.
 - The controls guide's first page draws the GamePad (assets/ui_remaster/wiiu_layout.bmp,
   from a drawing the owner gave) with each button's job lined out to it (WiiUParts in
-  controls_guide.cpp). Not seen yet: the guide is opened from the game's options.
+  controls_guide.cpp; `docs/wiiu_guide_buttons.png`). Its second page, the touch screen, keeps
+  tap and drag (the GamePad's screen takes one finger) and gives zoom and rotate to the D-pad
+  and L/R, the Vita's button line cut off its picture (`docs/wiiu_guide_touch.png`).
+  `TS_GUIDE_PREVIEW=1` or `2` in env.txt shows a page on the no-files screen, to see it
+  without the game (L/R turn the page, A quits).
 - Not yet tested: input past these screens, and the game with real data (the
   game files are needed: see the README).

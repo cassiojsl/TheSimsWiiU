@@ -21189,7 +21189,46 @@ int main(int argc, char **argv)
         for (int i = 0; i < SDL_NumJoysticks(); i++)
             if (SDL_IsGameController(i))
                 SDL_GameControllerOpen(i);
+#if defined(__WIIU__)
+        // TS_GUIDE_PREVIEW=1 or 2 (env.txt): the controls guide's page shown here, to see it with no game files.
+        const char *guide_preview = std::getenv("TS_GUIDE_PREVIEW");
+        ts::ControlsGuide preview_guide;
+        ts::Image preview_art[2];
+        if (guide_preview) {
+            const char *names[2] = { "wiiu_layout.bmp", "guide_live.bmp" };
+            for (int k = 0; k < 2; k++) {
+                std::vector<uint8_t> bytes;
+                std::string err;
+                if (ts::read_file(std::string(TS_CARD_BUNDLE) + "/" + names[k], bytes))
+                    ts::decode_bmp(bytes.data(), bytes.size(), preview_art[k], err);
+            }
+            preview_guide.drawing = preview_art[0].width ? &preview_art[0] : nullptr;
+            preview_guide.screenshot = preview_art[1].width ? &preview_art[1] : nullptr;
+            preview_guide.show();
+            preview_guide.page = std::atoi(guide_preview) == 2 ? 1 : 0;
+        }
+#endif
         for (bool quit = false; !quit;) {
+#if defined(__WIIU__)
+            if (guide_preview && splash_ok) {
+                glClearColor(0, 0, 0, 1);
+                glClear(GL_COLOR_BUFFER_BIT);
+                ts::DrawList dl;
+                preview_guide.draw(dl, width, height);
+                splash_renderer.prepare(dl);
+                splash_renderer.draw(dl, width, height, 0, 0, 1.0f);
+                SDL_GL_SwapWindow(window);
+                SDL_Event e;
+                while (SDL_PollEvent(&e))
+                    if ((e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_A) || e.type == SDL_QUIT)
+                        quit = true;
+                    else if (e.type == SDL_CONTROLLERBUTTONDOWN && (e.cbutton.button == SDL_CONTROLLER_BUTTON_LEFTSHOULDER ||
+                                                                    e.cbutton.button == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER))
+                        preview_guide.page ^= 1;
+                SDL_Delay(30);
+                continue;
+            }
+#endif
 #if defined(__WIIU__)
             // The Vita's words, said the Wii U's way: the SD card's folder, and A for Cross.
             // The SD card's folder for the Vita's (the words name it in every language).

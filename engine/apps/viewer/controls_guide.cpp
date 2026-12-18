@@ -395,9 +395,15 @@ void ControlsGuide::draw(DrawList &out, int w, int h) const
     // The picture itself centred between the title and the page line.
     const int space_top = f.y + 34, space_bottom = f.pages_y - 8;
     const int sx = f.x + (f.w - sw) / 2, sy = (space_top + space_bottom) / 2 - sh / 2;
-    out.sprite(rounded_box(sw + 6, sh + 6, 0xff000000u, kLine), sx - 3, sy - 3);
+#if defined(__WIIU__)
+    // The picture's bottom line is the Vita's button hints: left off (the parts above are measured on the whole).
+    const int shown_h = int(float(sh) * (255.0f / 272.0f));
+#else
+    const int shown_h = sh;
+#endif
+    out.sprite(rounded_box(sw + 6, shown_h + 6, 0xff000000u, kLine), sx - 3, sy - 3);
     if (screenshot)
-        out.sprite(*screenshot, sx, sy);
+        out.sprite_part(*screenshot, sx, sy, 0, 0, sw, shown_h, false, false);
     auto box = [&](const float (&r)[4], int &x, int &y, int &bw, int &bh) {
         x = sx + int(r[0] * float(sw)), y = sy + int(r[1] * float(sh));
         bw = int((r[2] - r[0]) * float(sw)), bh = int((r[3] - r[1]) * float(sh));
@@ -418,7 +424,24 @@ void ControlsGuide::draw(DrawList &out, int w, int h) const
     callout2(out, tr("Modes: live, buy, build, options"), false, right_edge, y + bh / 2, x + bw, y + bh / 2);
     // The lot: the four gestures in a bracketed column on the right, the line to the middle of the lot.
     {
+#if defined(__WIIU__)
+        // The GamePad's screen takes one finger: tap and drag; zoom and rotate are the buttons'
+        // (the pad hint line's words, the buttons ahead of them).
+        std::vector<std::string> parts = touch_parts();
+        if (parts.size() > 2)
+            parts.resize(2);
+        {
+            const auto words = pad_words();
+            auto said = [&](const char *token) {
+                auto it = words.find(token);
+                return it != words.end() ? it->second : std::string();
+            };
+            parts.push_back("{left}{right}:" + said("{leftright}"));
+            parts.push_back("{l}{r}:" + said("{l}"));
+        }
+#else
         const auto parts = touch_parts();
+#endif
         const int n = int(std::min<size_t>(parts.size(), 4));
         const int lx = sx + int(S::kLotX * float(sw)), ly = sy + int(S::kLotY * float(sh));
         const int pitch = 2 * line + 6, top = ly + 24;
@@ -431,7 +454,7 @@ void ControlsGuide::draw(DrawList &out, int w, int h) const
             while (!does.empty() && does.front() == ' ')
                 does.erase(does.begin());
             const int ry = top + k * pitch;
-            font.draw(out, right_edge + 10, ry, what, kAction);
+            draw_rich(out, right_edge + 10, ry, what, kAction);
             font.draw(out, right_edge + 10, ry + line + 1, capital(does), kWhite);
         }
         vline(out, right_edge + 4, top + 2, top + (n - 1) * pitch + 2 * line);
