@@ -23001,9 +23001,10 @@ int main(int argc, char **argv)
 #if !defined(__vita__)
         // debug (TS_WATCH=<routine name>, TS_WATCH_FROM=<tick>, TS_WATCH_LINES=<n>): that routine's instructions
         // printed as they run, on whichever lot is open then (run_vm's `watch`, through the viewer's own trips).
-        if (static const char *const watch_name = std::getenv("TS_WATCH"))
-            if (static const int watch_from = std::getenv("TS_WATCH_FROM") ? std::atoi(std::getenv("TS_WATCH_FROM")) : 0;
-                i >= watch_from && v.vm->watch.empty()) {
+        static const char *const watch_name = std::getenv("TS_WATCH");
+        static const int watch_from = std::getenv("TS_WATCH_FROM") ? std::atoi(std::getenv("TS_WATCH_FROM")) : 0;
+        if (watch_name)
+            if (i >= watch_from && v.vm->watch.empty()) {
                 v.vm->watch.push_back(watch_name);
                 v.vm->watch_lines = std::getenv("TS_WATCH_LINES") ? std::atoi(std::getenv("TS_WATCH_LINES")) : 2000;
             }
@@ -23012,10 +23013,12 @@ int main(int argc, char **argv)
         // debug (TS_GIVE_TOKEN="<tick>:<kind>:<guid hex>[:<count>[:<sim name part>]],..."): at that tick the Sim
         // named (else the selected one) is given that token, as a purchase leaves it. (TS_TOKENS_EVERY=<ticks>:
         // every Sim's inventory listed, on whichever lot is open: the inventories across trips and saves.)
-        if (static const char *const money = std::getenv("TS_MONEY"); money && i == 1)   // debug: the family's funds (the shops' tests)
+        static const char *const money = std::getenv("TS_MONEY");
+        if (money && i == 1)   // debug: the family's funds (the shops' tests)
             if (ts::Family *fam = v.vm->family())
                 fam->budget = std::atoi(money);
-        if (static const char *const give = std::getenv("TS_GIVE_TOKEN")) {
+        static const char *const give = std::getenv("TS_GIVE_TOKEN");
+        if (give) {
             std::istringstream all(give);
             for (std::string one; std::getline(all, one, ',');) {
                 std::vector<std::string> part;
