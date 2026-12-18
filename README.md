@@ -1,5 +1,9 @@
 # The Sims for PS Vita (unofficial port)
 
+> **Wii U port:** a work-in-progress port of this engine to the Nintendo Wii U, based on this
+> Vita port, is on the [`WiiU`](https://github.com/cassiojsl/TheSimsVita-release/tree/WiiU)
+> branch.
+
 A native PS Vita engine that plays **The Sims** (2000), with all seven expansion packs, from
 **your own copy of the game's files**. It isn't an emulator and not a PC port: a new engine, written
 for the Vita, that reads the original game's data and runs the game's own code for the Sims and their
