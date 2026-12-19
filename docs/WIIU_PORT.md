@@ -66,6 +66,14 @@ LAN sharing in place of Ad hoc, and the GamePad as a second screen (the catalogu
   clocks, heap, threads, Ad hoc, vitaGL): each needs a Wii U version or a stub. The PC build and
   the console simulation (`-DTS_CONSOLE_SIM`) both compile; neither was run with game data here.
 
+## On the SD card
+
+```
+SD:/wiiu/apps/thesims.wuhb       the port
+SD:/wiiu/apps/thesims/           the game's folders (GameData, ExpansionPack..., UserData...)
+SD:/wiiu/data/TheSimsWiiU/       made by the game: saves, options, log.txt, env.txt
+```
+
 ## Status (tested in Cemu 2.6)
 
 - `thesims.wuhb` boots in Cemu and draws through GX2: the first screen ("Choose your
