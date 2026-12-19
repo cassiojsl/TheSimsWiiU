@@ -21235,7 +21235,7 @@ int main(int argc, char **argv)
             // The SD card's folder for the Vita's (the words name it in every language).
             auto wiiu_words = [](std::string t) {
                 for (size_t at; (at = t.find("ux0:data/TheSims")) != std::string::npos;)
-                    t.replace(at, std::strlen("ux0:data/TheSims"), "SD:/wiiu/apps/thesims");
+                    t.replace(at, std::strlen("ux0:data/TheSims"), "SD:/wiiu/data/TheSims");
                 return t;
             };
             splash_frame(ts::tr("Copy your game's folders there (see the install guide). Press A to quit."),

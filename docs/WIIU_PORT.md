@@ -70,7 +70,7 @@ LAN sharing in place of Ad hoc, and the GamePad as a second screen (the catalogu
 
 ```
 SD:/wiiu/apps/thesims.wuhb       the port
-SD:/wiiu/apps/thesims/           the game's folders (GameData, ExpansionPack..., UserData...)
+SD:/wiiu/data/TheSims/           the game's folders (GameData, ExpansionPack..., UserData...)
 SD:/wiiu/data/TheSimsWiiU/       made by the game: saves, options, log.txt, env.txt
 ```
 
