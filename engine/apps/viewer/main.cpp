@@ -25489,12 +25489,6 @@ int main(int argc, char **argv)
         ts::g_gl_mine.store([]() -> bool { return g_render_mode < 2 || !g_render.made() || g_render.on_thread(); });
     }
     while (running) {
-#if defined(__WIIU__)
-        // The system ending the title (HOME's Close): out at once, whatever is open. Its SDL_QUIT alone could
-        // be taken by a mode's own events (buy mode: the loop went on, the Wii U Menu stuck loading).
-        if (ts::wiiu::exiting())
-            break;
-#endif
         if (v.quit_wanted)   // the Quit box answered (Q)
             break;
         int w, h;
@@ -25513,6 +25507,17 @@ int main(int argc, char **argv)
         const bool stale = !v.sim_wait(2.0);
         if (stale)
             v.timing.stale++;
+#if defined(__WIIU__)
+        // The system ending the title (HOME's Close): out now, whatever is open (its SDL_QUIT alone could be
+        // taken by a mode's own events: buy mode's, the loop went on and the Wii U Menu stuck loading). Out
+        // here, with the game's ticks done: the save that follows reads the game.
+        if (ts::wiiu::exiting()) {
+            for (int i = 0; i < 10 && !v.sim_wait(1.0); i++) {
+            }
+            ts::wiiu::trace("the ticks done");
+            break;
+        }
+#endif
         v.share_step();   // Ad hoc Share: what was chosen on its screens is done now (it may take a while: the map stays drawn)
         v.set_phase("events");
 #if TS_CONSOLE
@@ -27519,8 +27524,17 @@ int main(int argc, char **argv)
     ts::wiiu::trace("the game's loop over");
 #endif
     ts::drop_poses();
+#if defined(__WIIU__)
+    ts::wiiu::trace("the poses dropped");
+#endif
     render_thread.stop();   // (the GL is this thread's again)
     render_mode = 0;
+#if defined(__WIIU__)
+    ts::wiiu::trace("the render thread stopped");
+#endif
+#if defined(__WIIU__)
+    ts::wiiu::trace("saving");
+#endif
     if (!v.quit_wanted)   // (the Quit box: saved already on Yes, not on No)
         v.save_game();
 #if defined(__WIIU__)

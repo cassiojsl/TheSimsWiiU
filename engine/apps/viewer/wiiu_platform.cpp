@@ -6,6 +6,7 @@
 #include "gfx/gx2gl.h"
 
 #include <coreinit/foreground.h>
+#include <coreinit/time.h>
 #include <padscore/kpad.h>
 #include <padscore/wpad.h>
 #include <proc_ui/procui.h>
@@ -168,6 +169,16 @@ bool start_gpu(int w, int h, const char **error)
 bool running = true;
 void process_messages()
 {
+    // Debug: TS_WIIU_EXIT_AT=<s>: the system's end of the title played that many seconds in (the way out
+    // tried where there's no HOME menu, as in Cemu).
+    static const char *exit_at = std::getenv("TS_WIIU_EXIT_AT");
+    static const OSTime started = OSGetTime();
+    if (exit_at && running && OSTicksToSeconds(OSGetTime() - started) >= std::atoi(exit_at)) {
+        running = false;
+        ts::gx2gl::lose();
+        std::printf("exit: the system ends the title (TS_WIIU_EXIT_AT)\n");
+        return;
+    }
     while (running) {
         const ProcUIStatus status = ProcUIProcessMessages(TRUE);
         if (status == PROCUI_STATUS_EXITING) {
