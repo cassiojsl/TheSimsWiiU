@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 
 #include <cstdio>
 #include <filesystem>
@@ -99,8 +100,8 @@ const struct {
 };
 uint32_t remote_held[4];
 
-// The pointer drives the mouse only once taken up: A or B pressed while it points, or moved well across
-// the screen. A remote lying pointed at the sensor bar shakes by a pixel or two: each frame's motion
+// The pointer drives the mouse only once taken up: A or B pressed while it points (not its moving: a
+// remote lying pointed at the sensor bar shakes, and a light's glint makes it jump). Each frame's motion
 // turned the game to the mouse's ways, the GamePad's D-pad no longer stepping from house to house (the
 // user, 2026-12-19). The GamePad (or another controller SDL reads) used again puts it down.
 bool pointer_taken = false;
@@ -164,7 +165,7 @@ void remote_read(int chan, KPADStatus *data, uint32_t n)
         if (!pointer_taken) {
             if (anchor_x < 0)
                 anchor_x = x, anchor_y = y;
-            if (held || std::hypot(x - anchor_x, y - anchor_y) > 40.0f)
+            if (held)
                 pointer_taken = true, p.on = false;   // (its first motion sent below)
         }
         const bool moved = !p.on || std::fabs(x - p.x) >= 1.0f || std::fabs(y - p.y) >= 1.0f;
@@ -340,6 +341,16 @@ uint32_t __wrap_KPADReadEx(KPADChan chan, KPADStatus *data, uint32_t count, KPAD
     if (n > 0 && err == KPAD_ERROR_OK)
         ts::wiiu::remote_read(int(chan), data, n);
     return n;
+}
+// The Wii Remote is the game's own (remote_read): never opened as an SDL controller, whose reading of it
+// (on its side) pressed the GamePad's buttons' work twice.
+SDL_GameController *__real_SDL_GameControllerOpen(int index);
+SDL_GameController *__wrap_SDL_GameControllerOpen(int index)
+{
+    const char *name = SDL_JoystickNameForIndex(index);
+    if (name && std::strncmp(name, "Wii Remote", 10) == 0)
+        return nullptr;
+    return __real_SDL_GameControllerOpen(index);
 }
 // The mouse's state as SDL would give it (the right button held, for the view's drag): the remote's.
 uint32_t __real_SDL_GetMouseState(int *x, int *y);
