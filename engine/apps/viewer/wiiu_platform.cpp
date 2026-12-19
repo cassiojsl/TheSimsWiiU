@@ -16,6 +16,7 @@
 
 #include <cstdio>
 #include <filesystem>
+#include <atomic>
 #include <thread>
 #include <unistd.h>
 
@@ -24,7 +25,7 @@ namespace ts::wiiu {
 namespace {
 int view_w = 960, view_h = 544;
 bool quit_sent = false;
-bool stopped = false;
+std::atomic<bool> stopped{false};
 int fake_window, fake_context;
 } // namespace
 
@@ -47,8 +48,10 @@ void start()
     // console that freezes is switched off with POWER, and what was only in the cache was lost with it,
     // the watchdog's lines on where it stuck among them.
     std::thread([] {
-        for (;;) {
+        while (!stopped) {
             std::this_thread::sleep_for(std::chrono::seconds(2));
+            if (stopped)
+                break;
             std::fflush(stdout);
             fsync(fileno(stdout));
         }
@@ -83,9 +86,8 @@ void drawable_size(int *w, int *h)
 
 void stop()
 {
-    if (stopped)
+    if (stopped.exchange(true))
         return;
-    stopped = true;
     std::fflush(stdout);
     ts::gx2gl::shutdown();
     // Quitting on its own (not the HOME menu's close): ask for the Wii U Menu, then let ProcUI

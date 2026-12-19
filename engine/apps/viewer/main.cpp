@@ -21277,12 +21277,12 @@ int main(int argc, char **argv)
     index_tick = [&] {
         if (++index_files % 1000 == 0)
             std::printf("indexing: %u files\n", index_files);
-        if (!splash_ok || ms_since(index_drawn) < 500)
+        // (the percentage only while it really indexes: with the index already made, nothing to count)
+        if (!splash_ok || index_detail.empty() || ms_since(index_drawn) < 500)
             return;
         index_drawn = Clock::now();
         SDL_PumpEvents();
-        splash_frame(splash_was, (index_detail.empty() ? std::string() : index_detail + "  ") +
-                                    std::to_string(int(ts::g_install_fraction * 100.0f)) + "%", {}, 1);
+        splash_frame(splash_was, index_detail + "  " + std::to_string(int(ts::g_install_fraction * 100.0f)) + "%", {}, 1);
     };
     ts::g_install_tick = [] { index_tick(); };
 #else
@@ -27518,11 +27518,17 @@ int main(int argc, char **argv)
         SDL_GameControllerClose(pad);
     SDL_GL_DeleteContext(context);
 #if defined(__WIIU__)
+    // The sound (AX) and SDL let go before the console goes back to the system: a title that still
+    // holds them leaves the Wii U Menu stuck on its loading screen.
+    v.audio.close();
+    remote::stop();
+    SDL_Quit();
     ts::wiiu::stop();
-#endif
+#else
     SDL_DestroyWindow(window);
     remote::stop();
     SDL_Quit();
+#endif
 #if defined(__vita__)
     // Left by the game's Quit box (Q): the process ended here, as Vita programs do. Returning ran the static
     // destructors, and a global list freed into the big-block region after its lock was gone ended in abort()
