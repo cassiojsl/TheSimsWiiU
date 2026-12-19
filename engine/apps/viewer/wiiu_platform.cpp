@@ -74,27 +74,67 @@ void push_button(bool down, uint8_t button)
     SDL_PushEvent(&e);
 }
 
+void push_pad_button(bool down, SDL_GameControllerButton button)
+{
+    SDL_Event e{};
+    e.type = down ? SDL_CONTROLLERBUTTONDOWN : SDL_CONTROLLERBUTTONUP;
+    e.cbutton.which = -1;   // (no SDL controller: nothing to ask about it)
+    e.cbutton.button = uint8_t(button);
+    e.cbutton.state = down ? SDL_PRESSED : SDL_RELEASED;
+    SDL_PushEvent(&e);
+}
+
+// The remote's other buttons, held upright as it points: the D-pad as the controller's, + Start (the
+// options), - Select (the next Sim), 1 and 2 the shoulders (turning the view), the Nunchuk's C and Z the
+// controller's X (cancel) and Y (buy). Its stick moves the view (the right stick's work: remote_stick).
+const struct {
+    uint32_t wpad;
+    SDL_GameControllerButton pad;
+} kRemoteButtons[] = {
+    { WPAD_BUTTON_UP, SDL_CONTROLLER_BUTTON_DPAD_UP },       { WPAD_BUTTON_DOWN, SDL_CONTROLLER_BUTTON_DPAD_DOWN },
+    { WPAD_BUTTON_LEFT, SDL_CONTROLLER_BUTTON_DPAD_LEFT },   { WPAD_BUTTON_RIGHT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT },
+    { WPAD_BUTTON_PLUS, SDL_CONTROLLER_BUTTON_START },        { WPAD_BUTTON_MINUS, SDL_CONTROLLER_BUTTON_BACK },
+    { WPAD_BUTTON_1, SDL_CONTROLLER_BUTTON_LEFTSHOULDER },    { WPAD_BUTTON_2, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER },
+    { WPAD_BUTTON_C, SDL_CONTROLLER_BUTTON_X },               { WPAD_BUTTON_Z, SDL_CONTROLLER_BUTTON_Y },
+};
+uint32_t remote_held[4];
+float stick_x[4], stick_y[4];
+
 void remote_read(int chan, KPADStatus *data, uint32_t n)
 {
     if (chan < 0 || chan >= 4)
         return;
     Pointer &p = pointers[chan];
-    const KPADStatus &now = data[0];   // (the newest first)
-    const bool remote = now.extensionType == WPAD_EXT_CORE || now.extensionType == WPAD_EXT_NUNCHUK ||
-                        now.extensionType == WPAD_EXT_MPLUS || now.extensionType == WPAD_EXT_MPLUS_NUNCHUK;
-    const bool on = remote && now.posValid > 0 && std::fabs(now.pos.x) <= 1.05f && std::fabs(now.pos.y) <= 1.05f;
+    const KPADStatus now = data[0];   // (the newest first)
+    const bool nunchuk = now.extensionType == WPAD_EXT_NUNCHUK || now.extensionType == WPAD_EXT_MPLUS_NUNCHUK;
+    const bool remote = nunchuk || now.extensionType == WPAD_EXT_CORE || now.extensionType == WPAD_EXT_MPLUS;
+    if (!remote) {   // a Classic Controller or a Pro Controller: SDL's, as it was
+        stick_x[chan] = stick_y[chan] = 0;
+        return;
+    }
+    // The remote is ours alone: SDL sees it idle (its own reading turned the D-pad on its side, and moved
+    // the view behind the options' box).
+    for (uint32_t i = 0; i < n; i++) {
+        data[i].hold = data[i].trigger = data[i].release = 0;
+        data[i].acc = KPADVec3D{};
+        data[i].nunchuk.stick = KPADVec2D{};
+        data[i].nunchuk.acc = KPADVec3D{};
+        data[i].nunchuk.hold = data[i].nunchuk.trigger = data[i].nunchuk.release = 0;
+    }
+    stick_x[chan] = nunchuk ? now.nunchuk.stick.x : 0;
+    stick_y[chan] = nunchuk ? -now.nunchuk.stick.y : 0;   // (up is +y there, down on SDL's)
+
+    const bool on = now.posValid > 0 && std::fabs(now.pos.x) <= 1.05f && std::fabs(now.pos.y) <= 1.05f;
+    // A and B: the mouse's buttons while it points (or pressed while it pointed), else the controller's.
     uint32_t held = 0;
-    if (on || p.held) {   // (a button pressed while pointing is let go as the mouse's, even if it points off by then)
+    if (on || p.held) {
         held = (now.hold & WPAD_BUTTON_A ? SDL_BUTTON_LMASK : 0) | (now.hold & WPAD_BUTTON_B ? SDL_BUTTON_RMASK : 0);
         if (!on)
             held &= p.held;
-        for (uint32_t i = 0; i < n; i++) {
-            const uint32_t mine = WPAD_BUTTON_A | WPAD_BUTTON_B;
-            data[i].hold &= ~mine;
-            data[i].trigger &= ~mine;
-            data[i].release &= ~mine;
-        }
     }
+    uint32_t buttons = now.hold & ~(WPAD_BUTTON_A | WPAD_BUTTON_B);
+    if (!(on || p.held))
+        buttons = now.hold;
     if (on) {
         const float x = std::clamp((now.pos.x + 1.0f) * 0.5f, 0.0f, 1.0f) * float(view_w - 1);
         const float y = std::clamp((now.pos.y + 1.0f) * 0.5f, 0.0f, 1.0f) * float(view_h - 1);
@@ -102,7 +142,7 @@ void remote_read(int chan, KPADStatus *data, uint32_t n)
         p.x = x, p.y = y;
         if (moved || held != p.held)
             pointer_owner = chan;
-        if (pointer_owner == chan && (moved || int(x) != int(mouse_x) || int(y) != int(mouse_y)))
+        if (pointer_owner == chan && moved)
             push_motion(x, y);
     }
     p.on = on;
@@ -115,6 +155,15 @@ void remote_read(int chan, KPADStatus *data, uint32_t n)
             push_button(held & SDL_BUTTON_RMASK, SDL_BUTTON_RIGHT);
     }
     p.held = held;
+    const uint32_t changed = buttons ^ remote_held[chan];
+    if (changed & WPAD_BUTTON_A)
+        push_pad_button(buttons & WPAD_BUTTON_A, SDL_CONTROLLER_BUTTON_A);
+    if (changed & WPAD_BUTTON_B)
+        push_pad_button(buttons & WPAD_BUTTON_B, SDL_CONTROLLER_BUTTON_B);
+    for (const auto &b : kRemoteButtons)
+        if (changed & b.wpad)
+            push_pad_button(buttons & b.wpad, b.pad);
+    remote_held[chan] = buttons;
 }
 } // namespace
 
@@ -234,6 +283,14 @@ void stop()
 }
 
 bool exiting() { return !running; }
+
+void remote_stick(float &x, float &y)
+{
+    for (int i = 0; i < 4; i++) {
+        x += std::fabs(stick_x[i]) < 0.2f ? 0.0f : stick_x[i];
+        y += std::fabs(stick_y[i]) < 0.2f ? 0.0f : stick_y[i];
+    }
+}
 
 SDL_Window *window() { return reinterpret_cast<SDL_Window *>(&fake_window); }
 SDL_GLContext context() { return &fake_context; }

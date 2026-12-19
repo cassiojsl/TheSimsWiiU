@@ -753,6 +753,9 @@ struct Viewer {
 #else
     ts::LotUi::Input input = ts::LotUi::Input::Mouse;
 #endif
+    // The hints in the controller's words: the pad, or on the console the Wii Remote pointing (its A and B,
+    // D-pad, + and -: not a PC's keys and wheel).
+    bool pad_hints() const { return input == ts::LotUi::Input::Pad || (TS_CONSOLE && input == ts::LotUi::Input::Mouse); }
     // Lot object instance id -> GUID (0: none), as a table: made afresh each frame for every
     // object, a std::map's ~760 nodes made and freed a frame at Solana (snapshot 1.9 ms on the Vita).
     struct GuidTable {
@@ -11397,7 +11400,7 @@ struct Viewer {
         if (ui.show_hints && share_offered && !family.asking()) {   // a lot on offer: confirm or cancel
             ui_list.rect(0, h - line - 8, w, line + 8, 0xb0201810u);
             ts::draw_rich(ui_list, 8, h - line - 6,
-                          ts::fit_rich(ts::tr(input == ts::LotUi::Input::Pad ? "This lot will be replaced   {cross} confirm   {circle} cancel"
+                          ts::fit_rich(ts::tr(pad_hints() ? "This lot will be replaced   {cross} confirm   {circle} cancel"
                                                                              : "This lot will be replaced: tap it to confirm"), w - 16),
                           0xffc8c8c8u);
         } else if (ui.show_hints && (move_in_family || evicting || rezoning || choosing_trip || sharing || exporting) && !family.asking()) {
@@ -11416,7 +11419,7 @@ struct Viewer {
         } else if (ui.show_hints && !family.asking()) {   // (not under a box: the map's hints aren't the box's)
             ui_list.rect(0, h - line - 8, w, line + 8, 0xb0201810u);
             const std::string hints = input == ts::LotUi::Input::Touch ? "Tap a house to go there"
-                                      : input == ts::LotUi::Input::Pad ? "{lstick} choose   {cross} select   {circle} back"
+                                      : pad_hints() ? "{lstick} choose   {cross} select   {circle} back"
                                                                        : "Click a house to go there   Esc: back";
             ts::draw_rich(ui_list, 8, h - line - 6, ts::fit_rich(ts::tr(hints), w - 16), 0xffc8c8c8u);
         }
@@ -12605,7 +12608,7 @@ struct Viewer {
         if (tool && tool->kind == ts::vm::BuildItem::Terrain) {   // the game's own words for the landscaping tools
             const bool level = tool->pattern == ts::vm::BuildItem::kTerrainLevel;
             ui.hints_override =
-                input == ts::LotUi::Input::Pad
+                pad_hints()
                     ? (level ? "{cross} start / finish (to the first corner's height)   {circle} put the tool down"
                              : "{cross} (held: as you go)   {square} the opposite   {circle} put the tool down")
                 : input == ts::LotUi::Input::Touch
@@ -12620,7 +12623,7 @@ struct Viewer {
             const std::string fill = ts::tr(walls ? (tool_fill ? "{select} lines" : "{select} room")
                                                   : (tool_fill ? "{select} one at a time" : "{select} whole room"));
             ui.hints_override =
-                input == ts::LotUi::Input::Pad
+                pad_hints()
                     ? (wallpaper ? ts::tr(tool_fill ? "{cross} cover the room's walls   " : "{cross} cover this wall   ") + fill +
                                        ts::tr("   {circle} put the tool down")
                                  : ts::tr(tool_fill && !walls ? "{cross} the whole room   " : "{cross} start / finish   ") + fill +
@@ -12640,10 +12643,10 @@ struct Viewer {
         if (buy.eyedrop_ghosted())
             buy.eyedrop_on = false;   // (the catalogue put up while it waited: not after all, as its button can't be used now)
         if (buy.eyedrop_on && !holding)   // the eyedropper waits for what to pick
-            ui.hints_override = input == ts::LotUi::Input::Pad     ? "{cross} pick it   {circle} not after all"
+            ui.hints_override = pad_hints()     ? "{cross} pick it   {circle} not after all"
                                 : input == ts::LotUi::Input::Touch ? "Tap what to pick: an object, a wall, a floor"
                                                                    : "Click what to pick: an object, a wall, a floor";
-        else if (input == ts::LotUi::Input::Pad)
+        else if (pad_hints())
             ui.hints_override = holding ? "{cross} place   {l}{r} turn   {circle} put back   {square} sell"
                               : buy.catalog_shown && buy.level() == ts::BuyUi::Level::Search
                                   ? std::string(ts::tr("{updown} choose   {cross} buy   {circle} back"))
@@ -26539,6 +26542,9 @@ int main(int argc, char **argv)
             px += axis(SDL_CONTROLLER_AXIS_RIGHTX);
             py += axis(SDL_CONTROLLER_AXIS_RIGHTY);
         }
+#if defined(__WIIU__)
+        ts::wiiu::remote_stick(px, py);
+#endif
         if (v.guide.open)   // the controls guide takes the sticks as it takes the buttons: the options under it are
             lx = ly = px = py = 0;   // not stepped through by the left one, the view not moved by the right
         const float cursor_k = v.speed_factor(v.settings.cursor_speed), camera_k = v.speed_factor(v.settings.camera_speed);

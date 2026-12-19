@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "core/console.h"
 #include "ui/buttons.h"
 #include "ui/text.h"
 
@@ -2936,7 +2937,16 @@ void LotUi::draw(DrawList &out, int w, int h, float cx, float cy, const std::str
     }
     std::string hints;
     const bool list = menu_is_list();
-    if (input == Input::Pad)
+#if TS_CONSOLE
+    // The console's pointer is the Wii Remote: its buttons, not a PC's keys and wheel.
+    const bool remote = input == Input::Mouse;
+#else
+    const bool remote = false;
+#endif
+    if (remote)
+        hints = menu_.empty() ? "{cross} interact  {circle} held: move  {select} next Sim  {start} options  1 2 rotate  {leftright} zoom  {updown} floor"
+                              : "{updown} choose   {cross} select   {circle} back";
+    else if (input == Input::Pad)
         hints = menu_.empty() ? "{cross} interact  {square} cancel  {circle} speed  {select} next Sim  {start} options  "
                                 "{l}{r} rotate  {leftright} zoom  {updown} floor  {triangle} buy"
                 : list        ? "{updown} choose   {cross} select   {circle} back"
@@ -2950,9 +2960,9 @@ void LotUi::draw(DrawList &out, int w, int h, float cx, float cy, const std::str
     if (!hints_override.empty())
         hints = hints_override;
     if (dialog_open())
-        hints = dialog_.list ? (input == Input::Pad ? "{updown} choose   {cross} select   {circle} cancel"
+        hints = dialog_.list ? (input == Input::Pad || remote ? "{updown} choose   {cross} select   {circle} cancel"
                                 : input == Input::Touch ? "Tap a name" : "Click a name   Up/Down + Enter   Esc: cancel")
-              : input == Input::Pad     ? "{leftright} choose   {cross} answer"
+              : input == Input::Pad || remote ? "{leftright} choose   {cross} answer"
               : input == Input::Touch   ? "Tap an answer"
                                         : "Click an answer   Left/Right + Enter: answer";
     if (show_hints) {

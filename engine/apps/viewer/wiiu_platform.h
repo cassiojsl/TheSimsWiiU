@@ -23,6 +23,8 @@ void drawable_size(int *w, int *h);
 void stop();
 // The system has asked the title to end (HOME's Close).
 bool exiting();
+// The Nunchuk's stick (the right stick's work: the view), added to x and y.
+void remote_stick(float &x, float &y);
 void trace(const char *what);
 
 SDL_Window *window();
