@@ -26641,7 +26641,10 @@ int main(int argc, char **argv)
             // Mid-screen; in buy mode, mid-lot (left of the catalogue when it is shown).
             v.cursor_x = (float(w) - (v.buy_mode && v.buy.catalog_shown ? 356.0f : 0.0f)) / 2;
             v.cursor_y = float(h) / 2;
-        } else if (v.input == ts::LotUi::Input::Pad && !v.ui.menu_open() && !v.nbhd_open) {
+        } else if (v.input == ts::LotUi::Input::Pad && !v.ui.menu_open() && !v.ui.dialog_open() && !v.nbhd_open) {
+            // (Not with a box up, the options' and the like: the view behind went on scrolling when the Wii
+            // Remote's pointer had left the cursor in the edge band and its D-pad then stepped through the
+            // box's lines, the user 2026-12-19.)
             // Not over the action queue (top left, partly in the edge band): the cursor rests on an
             // action to read its name or cancel it without the view running off (2026-11-03).
             const int over = v.vm && !v.buy_mode ? v.ui.panel_button_at(v.cursor_x, v.cursor_y) : -1;

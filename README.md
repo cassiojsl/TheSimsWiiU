@@ -44,7 +44,7 @@ which takes a while on the SD card.
 
 ## Controls
 
-The GamePad or a Pro Controller. Options > Controls > Controls guide shows them on a drawing of the
+The GamePad or a Pro Controller (a Wii Remote too: below). Options > Controls > Controls guide shows them on a drawing of the
 GamePad.
 
 | | |
@@ -62,6 +62,26 @@ GamePad.
 
 The GamePad's screen takes one finger: tap to interact, drag to move. Zoom and rotate are on the
 buttons.
+
+### Wii Remote and Nunchuk
+
+A Wii Remote works too, alone or with a Nunchuk: point it at the TV (the sensor bar on) and it moves
+the game's own pointer, as a mouse does in the PC game. Held upright, pointing:
+
+| | |
+|---|---|
+| Point | Move the pointer |
+| A | Click: interact, select, buy |
+| B (trigger) | Held and moved: drag the view; pressed: back |
+| D-pad | Up / down: floor; left / right: zoom (in a list: step through it, A then picks the lit line) |
+| + | Options |
+| - | Next Sim |
+| 1 / 2 | Rotate |
+| Nunchuk stick | Move the view |
+| Nunchuk C | Cancel |
+| Nunchuk Z | Select mode |
+
+The GamePad and the Wii Remote can be used together: whichever was used last drives the cursor.
 
 ## Building
 

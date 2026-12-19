@@ -99,6 +99,11 @@ const struct {
     { WPAD_BUTTON_C, SDL_CONTROLLER_BUTTON_X },               { WPAD_BUTTON_Z, SDL_CONTROLLER_BUTTON_Y },
 };
 uint32_t remote_held[4];
+// The D-pad used (stepping through a list, the options' box): the pointer let go until it is moved well
+// away, A and B the controller's meanwhile. A pointed elsewhere had clicked there, not on the line the
+// D-pad had lit, and the choice was missed (the user, 2026-12-19).
+bool paused[4];
+float paused_x[4], paused_y[4];
 
 float stick_x[4], stick_y[4];
 
@@ -126,7 +131,20 @@ void remote_read(int chan, KPADStatus *data, uint32_t n)
     stick_x[chan] = nunchuk ? now.nunchuk.stick.x : 0;
     stick_y[chan] = nunchuk ? -now.nunchuk.stick.y : 0;   // (up is +y there, down on SDL's)
 
-    const bool on = now.posValid > 0 && std::fabs(now.pos.x) <= 1.05f && std::fabs(now.pos.y) <= 1.05f;
+    bool on = now.posValid > 0 && std::fabs(now.pos.x) <= 1.05f && std::fabs(now.pos.y) <= 1.05f;
+    const uint32_t kDpad = WPAD_BUTTON_UP | WPAD_BUTTON_DOWN | WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT;
+    if ((now.hold & kDpad & ~remote_held[chan]) && !p.held) {
+        paused[chan] = true;
+        paused_x[chan] = p.x, paused_y[chan] = p.y;
+    }
+    if (paused[chan] && on) {
+        const float x = std::clamp((now.pos.x + 1.0f) * 0.5f, 0.0f, 1.0f) * float(view_w - 1);
+        const float y = std::clamp((now.pos.y + 1.0f) * 0.5f, 0.0f, 1.0f) * float(view_h - 1);
+        if (std::hypot(x - paused_x[chan], y - paused_y[chan]) > 30.0f)
+            paused[chan] = false, p.on = false;   // (its motion sent below)
+    }
+    if (paused[chan])
+        on = false;
     // A and B: the mouse's buttons while it points (or pressed while it pointed), else the controller's.
     uint32_t held = 0;
     if (on || p.held) {
