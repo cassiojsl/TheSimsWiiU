@@ -153,10 +153,30 @@ bool start_gpu(int w, int h, const char **error)
     return ts::gx2gl::init(w, h, error);
 }
 
+// The system's messages (HOME's menu, Close, the Wii U Menu asked for). With the console given up to
+// the system (the HOME menu over the game) this waits, drawing nothing, until it comes back or the title
+// is to end: the TV's and the GamePad's screens are the system's memory meanwhile, and a frame drawn into
+// them (WHBProcIsRunning lets one through after the release) left the Wii U Menu stuck on its loading screen.
+bool running = true;
+void process_messages()
+{
+    while (running) {
+        const ProcUIStatus status = ProcUIProcessMessages(TRUE);
+        if (status == PROCUI_STATUS_EXITING)
+            running = false;
+        else if (status == PROCUI_STATUS_RELEASE_FOREGROUND)
+            ProcUIDrawDoneRelease();
+        else
+            break;
+    }
+}
+
 void swap()
 {
-    ts::gx2gl::present();
-    if (!WHBProcIsRunning() && !quit_sent) {
+    if (running)
+        ts::gx2gl::present();
+    process_messages();
+    if (!running && !quit_sent) {
         quit_sent = true;
         SDL_Event e{};
         e.type = SDL_QUIT;
@@ -180,10 +200,10 @@ void stop()
     ts::gx2gl::shutdown();
     // Quitting on its own (not the HOME menu's close): ask for the Wii U Menu, then let ProcUI
     // run until the system says the title may end.
-    if (WHBProcIsRunning()) {
+    if (running) {
         SYSLaunchMenu();
-        while (WHBProcIsRunning()) {
-        }
+        while (running)
+            process_messages();
     }
     WHBProcShutdown();
 }
