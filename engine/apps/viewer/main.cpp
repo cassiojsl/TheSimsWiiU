@@ -11,6 +11,7 @@
 //   --size <w> <h>               window size (default 960 544, the Vita's screen)
 //   --shot <out.png>             draw one frame off-screen, save it and quit
 //   --bench <frames>             with --shot: time that many frames first
+#include "core/cv_wait.h"
 #include "core/replace_file.h"
 #include "core/console.h"
 #include <SDL.h>
@@ -41,7 +42,7 @@
 #include <mutex>
 #include <new>
 #include <thread>
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
 #include <pthread.h>
 #endif
 #include <chrono>
@@ -493,7 +494,7 @@ struct SampleDecoder {
             {
                 std::unique_lock<std::mutex> lock(mutex);
                 // (Timed: a wake-up can be lost on the Vita, see WorkPool::kLook.)
-                while (!wake.wait_for(lock, std::chrono::milliseconds(20), [this] { return quit || !jobs.empty(); })) {
+                while (!ts::cv_wait_for(wake, lock, std::chrono::milliseconds(20), [this] { return quit || !jobs.empty(); })) {
                 }
                 if (quit)
                     return;
@@ -1073,7 +1074,7 @@ struct Viewer {
         // Made with pthread_create on the Vita, as WorkPool's: a thread SDL makes there has no
         // pthread state, and the condition variable's wait faults in it (the 2026-10-27 crash
         // as the first lot loaded, the thread's first wait).
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
         pthread_t thread{};
 #else
         std::thread thread;
@@ -1099,7 +1100,7 @@ struct Viewer {
             {
                 std::unique_lock<std::mutex> lock(sim_thread.mutex);
                 // (Timed: a wake-up can be lost on the Vita, see WorkPool::kLook; sim_wait's is timed too.)
-                while (!sim_thread.wake.wait_for(lock, std::chrono::milliseconds(2), [&] { return sim_thread.busy || sim_thread.quit; })) {
+                while (!ts::cv_wait_for(sim_thread.wake, lock, std::chrono::milliseconds(2), [&] { return sim_thread.busy || sim_thread.quit; })) {
                 }
                 if (sim_thread.quit)
                     return;
@@ -1153,7 +1154,7 @@ struct Viewer {
     void sim_start(int due)
     {
         if (!sim_thread.made && !sim_thread.failed) {
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
             pthread_attr_t attr;
             pthread_attr_init(&attr);
             pthread_attr_setstacksize(&attr, 1 << 20);   // the game's code recurses: a stack of its own size
@@ -1192,7 +1193,7 @@ struct Viewer {
         // In slices: a lost wake-up (the Vita, see WorkPool::kLook) then costs 2 ms, not max_ms.
         const auto until = Clock::now() + std::chrono::duration<double, std::milli>(max_ms);
         for (;;) {
-            if (sim_thread.wake.wait_for(lock, std::chrono::milliseconds(2), [&] { return !sim_thread.busy; }))
+            if (ts::cv_wait_for(sim_thread.wake, lock, std::chrono::milliseconds(2), [&] { return !sim_thread.busy; }))
                 return true;
             if (Clock::now() >= until)
                 return false;
@@ -1516,6 +1517,9 @@ struct Viewer {
     int memory_step_frames = 0;
     void set_phase(const char *next)
     {
+        static const bool phase_log = TS_ENV("TS_PHASE_LOG") != nullptr;   // debug: every part of every frame, as it starts
+        if (phase_log)
+            std::printf("phase: %s (compose: %s #%d)\n", next, ts::g_compose_step, ts::g_compose_item);
         if (memory_step_frames > 0) {
             char what[64];
             std::snprintf(what, sizeof what, "frame part '%s'", phase);
@@ -1524,7 +1528,7 @@ struct Viewer {
         phase = next;
     }
     struct Watchdog {
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
         pthread_t thread{};
 #else
         std::thread thread;
@@ -1587,7 +1591,7 @@ struct Viewer {
     {
         if (watchdog.made)
             return;
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
         pthread_attr_t attr;
         pthread_attr_init(&attr);
         pthread_attr_setstacksize(&attr, 64 * 1024);
@@ -1786,7 +1790,7 @@ struct Viewer {
         }
         if (watchdog.made) {
             watchdog.quit = true;
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
             pthread_join(watchdog.thread, nullptr);
 #else
             watchdog.thread.join();
@@ -1799,7 +1803,7 @@ struct Viewer {
                 sim_thread.quit = true;
             }
             sim_thread.wake.notify_all();
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
             pthread_join(sim_thread.thread, nullptr);
 #else
             sim_thread.thread.join();
@@ -1997,7 +2001,7 @@ struct Viewer {
             {
                 std::unique_lock<std::mutex> lock(picture_maker.mutex);
                 // (Timed: a wake-up can be lost on the Vita, see WorkPool::kLook.)
-                while (!picture_maker.wake.wait_for(lock, std::chrono::milliseconds(20), [&] {
+                while (!ts::cv_wait_for(picture_maker.wake, lock, std::chrono::milliseconds(20), [&] {
                     return picture_maker.quit || !picture_maker.jobs.empty() ||
                            picture_maker.text_next < picture_maker.text_files.size();
                 })) {
@@ -12933,7 +12937,7 @@ struct Viewer {
             {
                 std::unique_lock<std::mutex> lock(save_writer.mutex);
                 // (Timed: a wake-up can be lost on the Vita, see WorkPool::kLook.)
-                while (!save_writer.wake.wait_for(lock, std::chrono::milliseconds(20),
+                while (!ts::cv_wait_for(save_writer.wake, lock, std::chrono::milliseconds(20),
                                                   [&] { return save_writer.quit || !save_writer.jobs.empty(); })) {
                 }
                 if (save_writer.jobs.empty())
@@ -18722,7 +18726,9 @@ struct Viewer {
                     const bool left_first = both && m.part_lz[4] > m.part_lz[3] + kRaisedHand;
                     if (TS_ENV("TS_HELD") && both)
                         std::printf("held: hands right z %.2f, left z %.2f\n", m.part_lz[4], m.part_lz[3]);
-                    for (int part : left_first ? std::initializer_list<int>{ 3, 4 } : std::initializer_list<int>{ 4, 3 })   // R_HAND, L_HAND
+                    // (An array, not an initializer_list out of ?:, whose array may end before the loop: see standing_idle.)
+                    const int hands[2] = { left_first ? 3 : 4, left_first ? 4 : 3 };   // R_HAND, L_HAND
+                    for (int part : hands)
                         if (m.parts_found & (1u << part)) {
                             o.free = true;
                             // (A quarter tile out in front: a

@@ -3,6 +3,7 @@
 // take() hands the bytes over once they're in.
 #pragma once
 
+#include "core/cv_wait.h"
 #include "core/thread_clock.h"
 
 #include <condition_variable>
@@ -140,7 +141,7 @@ private:
                 // (Timed: a wake-up can be lost on the Vita, see WorkPool::kLook.)
                 // (And not while what was read and not yet taken is over its limit: 12.7 MB of it lay
                 // among the sprites at downtown, 2026-11-05.)
-                while (!wake_.wait_for(lock, std::chrono::milliseconds(20),
+                while (!ts::cv_wait_for(wake_, lock, std::chrono::milliseconds(20),
                                        [this] { return quit_ || (!jobs_.empty() && (done_bytes_ < kDoneLimit || jobs_.front().urgent)); })) {
                 }
                 if (quit_)

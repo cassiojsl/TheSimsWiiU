@@ -123,13 +123,15 @@ const CharAnimation *standing_idle(CharacterLibrary &library, const SimLook &loo
 {
     // Pets (Unleashed: skeletons dog and kat) have no plain idle; the display pens' standing loop
     // stands them still (the pet pickers' pictures).
-    const std::initializer_list<const char *> names =
-        look.skeleton == "dog"   ? std::initializer_list<const char *>{ "d2o-displaypen-stand-loop", "d2o-cathouse-ground-stand-loop" }
-        : look.skeleton == "kat" ? std::initializer_list<const char *>{ "k2o-displaypen-stand-loop", "k2o-cathouse-ground-stand-loop" }
-        : look.child             ? std::initializer_list<const char *>{ "c2o-idle-armsdown", "c2o-idle1" }
-                                 : std::initializer_list<const char *>{ "adult-idle-armsdown", "adult-stand" };
-    for (const char *name : names)
-        if (const CharAnimation *a = library.animation(name))
+    // (Arrays of their own: an initializer_list made in the ?: keeps its array only to the end of that
+    // statement, and the loop below read it after; the Wii U's build reused that stack, 2026-12-19.)
+    static const char *const kDog[] = { "d2o-displaypen-stand-loop", "d2o-cathouse-ground-stand-loop" };
+    static const char *const kKat[] = { "k2o-displaypen-stand-loop", "k2o-cathouse-ground-stand-loop" };
+    static const char *const kChild[] = { "c2o-idle-armsdown", "c2o-idle1" };
+    static const char *const kAdult[] = { "adult-idle-armsdown", "adult-stand" };
+    const char *const *names = look.skeleton == "dog" ? kDog : look.skeleton == "kat" ? kKat : look.child ? kChild : kAdult;
+    for (int i = 0; i < 2; i++)
+        if (const CharAnimation *a = library.animation(names[i]))
             return a;
     return nullptr;
 }

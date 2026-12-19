@@ -12,7 +12,7 @@
 
 #include "core/fast_clock.h"   // (the pool's own timing: steady_clock's read is 6.5 us on the Vita)
 
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
 #include <pthread.h>
 #else
 #include <thread>
@@ -88,7 +88,7 @@ private:
     int wake_sema_ = -1;       // the Vita's kernel semaphore (set_wake_by_sema)
     int base_priority_ = 0;    // the making thread's priority (the Vita)
     void wake_workers();
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
     std::vector<pthread_t> threads_;
 #else
     std::vector<std::thread> threads_;

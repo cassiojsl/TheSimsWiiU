@@ -11,7 +11,7 @@
 
 #include <SDL.h>
 
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
 #include <pthread.h>
 #else
 #include <thread>
@@ -46,7 +46,7 @@ public:
         release_ = SDL_CreateSemaphore(0);
         if (!wake_ || !done_ || !release_)
             return false;
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
         // (pthread_create, as the game's thread and the pool's: a thread SDL makes there has no pthread state.)
         pthread_attr_t attr;
         pthread_attr_init(&attr);
@@ -126,7 +126,7 @@ public:
         }
         quit_ = true;
         SDL_SemPost(wake_);
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
         pthread_join(thread_, nullptr);
 #else
         thread_.join();
@@ -170,7 +170,7 @@ private:
     std::atomic<SDL_threadID> id_{ 0 };
     bool pending_ = false, made_ = false;
     std::exception_ptr failed_;
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
     pthread_t thread_{};
 #else
     std::thread thread_;

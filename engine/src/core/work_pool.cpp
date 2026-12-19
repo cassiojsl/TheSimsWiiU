@@ -1,3 +1,4 @@
+#include "core/cv_wait.h"
 #include "core/work_pool.h"
 #include "core/thread_clock.h"
 
@@ -19,7 +20,7 @@ WorkPool::WorkPool(int workers)
     base_priority_ = sceKernelGetThreadCurrentPriority();
 #endif
     for (int i = 0; i < workers; i++) {
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
         // A stack of its own size: the system's default for a new thread is small.
         pthread_attr_t attr;
         pthread_attr_init(&attr);
@@ -44,7 +45,7 @@ WorkPool::~WorkPool()
         quit_ = true;
     }
     wake_.notify_all();
-#if defined(__vita__)
+#if defined(__vita__) || defined(__WIIU__)
     for (pthread_t t : threads_)
         pthread_join(t, nullptr);
 #else
@@ -118,7 +119,7 @@ void WorkPool::work()
 #endif
             {
                 std::unique_lock<std::mutex> lock(mutex_);
-                while (!wake_.wait_for(lock, kLook, [&] { return quit_.load() || generation_.load() != seen; })) {
+                while (!ts::cv_wait_for(wake_, lock, kLook, [&] { return quit_.load() || generation_.load() != seen; })) {
                 }
             }
         }
@@ -197,7 +198,7 @@ int WorkPool::finish(const std::function<bool()> &stop)
     }
     if (done_parts_.load() < parts_.load()) {
         std::unique_lock<std::mutex> lock(mutex_);
-        while (!done_.wait_for(lock, kLook, [&] { return done_parts_.load() >= parts_.load(); })) {
+        while (!ts::cv_wait_for(done_, lock, kLook, [&] { return done_parts_.load() >= parts_.load(); })) {
         }
     }
     std::lock_guard<std::mutex> lock(mutex_);
@@ -236,7 +237,7 @@ void WorkPool::run(int n, const std::function<void(int)> &fn)
     }
     if (done_parts_.load() < n) {
         std::unique_lock<std::mutex> lock(mutex_);
-        while (!done_.wait_for(lock, kLook, [&] { return done_parts_.load() >= n; })) {
+        while (!ts::cv_wait_for(done_, lock, kLook, [&] { return done_parts_.load() >= n; })) {
         }
     }
     std::lock_guard<std::mutex> lock(mutex_);

@@ -1,4 +1,5 @@
 // Remote testing on the Vita: see remote.h.
+#include "core/cv_wait.h"
 #include "core/card_paths.h"
 #include "remote.h"
 
@@ -113,7 +114,7 @@ std::string answer(const std::string &line)
         g_shot_wanted = std::string(kDir) + "/" + name + ".png";
         g_shot_answer.clear();
         // A frame drawn within 10 s, or the game is stuck (loading, or a dialog of the Vita's).
-        if (!g_done.wait_for(lock, std::chrono::seconds(10), [] { return !g_shot_answer.empty(); })) {
+        if (!ts::cv_wait_for(g_done, lock, std::chrono::seconds(10), [] { return !g_shot_answer.empty(); })) {
             g_shot_wanted.clear();
             return "error: no frame drawn in 10 s";
         }
@@ -125,7 +126,7 @@ std::string answer(const std::string &line)
             return "error: unknown command " + cmd;
         g_line_wanted = line;
         g_line_answer.clear();
-        if (!g_done.wait_for(lock, std::chrono::seconds(10), [] { return !g_line_answer.empty(); })) {
+        if (!ts::cv_wait_for(g_done, lock, std::chrono::seconds(10), [] { return !g_line_answer.empty(); })) {
             g_line_wanted.clear();
             return "error: no frame drawn in 10 s";
         }
