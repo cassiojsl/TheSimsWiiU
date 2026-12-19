@@ -69,16 +69,12 @@ int imported_flags(int file_flags)
 
 int32_t le32(const uint8_t *p)
 {
-    int32_t v;
-    std::memcpy(&v, p, 4);
-    return v;
+    return int32_t(ts::load_le32(p));   // (the file's order, whatever the machine's: the Wii U is big-endian)
 }
 
 int16_t le16(const uint8_t *p)
 {
-    int16_t v;
-    std::memcpy(&v, p, 2);
-    return v;
+    return int16_t(ts::load_le16(p));
 }
 
 bool strings_of(const std::vector<uint8_t> &bytes, const IffFile &iff, const char *type, int id, StringTable &out)

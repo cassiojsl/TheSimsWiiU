@@ -8745,9 +8745,8 @@ struct Viewer {
                 ts::LotThumbnail thumb;
                 if (const std::string path = house_save_path(house); !path.empty() && ts::read_file(thumb_path(path), tb) && read_thumb(tb, thumb) &&
                                                                      thumb.closed.has_pixels() && thumb.open.has_pixels()) {
-                    int32_t old_w = 0, old_h = 0;
-                    std::memcpy(&old_w, bits.closed.data() + 18, 4);
-                    std::memcpy(&old_h, bits.closed.data() + 22, 4);
+                    // (a BMP's header: little-endian, whatever the machine's order)
+                    int32_t old_w = int32_t(ts::load_le32(bits.closed.data() + 18)), old_h = int32_t(ts::load_le32(bits.closed.data() + 22));
                     old_h = std::abs(old_h);
                     const int wx = thumb.box[2] - thumb.box[0], wy = thumb.box[3] - thumb.box[1];
                     const int ground_x = old_w / 2 + (wx - wy) * 2;   // the ground's front corner in the file's picture (at its bottom)
@@ -12934,6 +12933,7 @@ struct Viewer {
         ts::thread_clock_register("saver");
         for (;;) {
             std::pair<std::string, std::vector<uint8_t>> job;
+            std::string dir;   // (copied under the lock: save_in_background sets it again as it hands over a job)
             {
                 std::unique_lock<std::mutex> lock(save_writer.mutex);
                 // (Timed: a wake-up can be lost on the Vita, see WorkPool::kLook.)
@@ -12943,11 +12943,12 @@ struct Viewer {
                 if (save_writer.jobs.empty())
                     return;   // quit, nothing left
                 job = std::move(save_writer.jobs.front());
+                dir = save_writer.dir;
                 save_writer.jobs.pop_front();
                 save_writer.busy = true;
             }
             const auto t = Clock::now();
-            const bool ok = write_file_whole(save_writer.dir, job.first, job.second);
+            const bool ok = write_file_whole(dir, job.first, job.second);
             std::printf("save: %s %lu KB written in the background in %.0f ms%s\n", fs::u8path(job.first).filename().u8string().c_str(),
                         (unsigned long)(job.second.size() / 1024), ms_since(t), ok ? "" : " (failed)");
             std::lock_guard<std::mutex> lock(save_writer.mutex);
