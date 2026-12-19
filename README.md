@@ -7,11 +7,6 @@ emulator: it is the Vita port's native C++ engine, which reads the original game
 the game's own scripts (SimAntics) for the Sims and their objects, built for the Wii U with a GX2
 renderer, the GamePad's controls and the console's own system calls.
 
-> **Status: work in progress.** With the game's files it starts, shows the neighbourhood and plays
-> a lot in the Cemu emulator. It hasn't been played on a real Wii U yet: memory, speed and the
-> touch screen are still to be checked there. Reports are welcome (see
-> [Reporting a problem](#reporting-a-problem)).
-
 The download contains no game data: you copy the folders from your own install of
 **The Sims Legacy Collection** or **The Sims Complete Collection** to the SD card.
 
