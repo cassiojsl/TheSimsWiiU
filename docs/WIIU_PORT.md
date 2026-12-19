@@ -103,5 +103,8 @@ LAN sharing in place of Ad hoc, and the GamePad as a second screen (the catalogu
   buffer is the main core's; the render thread hung the first swap) and the houses' THMB
   numbers read as little-endian. Cemu here draws on a software GPU (llvmpipe), so its
   12-40 fps say nothing of a console's.
+- The home menu's icon and splash screens (TV and GamePad) are made from the player's own
+  game, like the Vita's LiveArea art: `python tools/make_wiiu_art.py <game dir> <out dir>`, then
+  `cmake -DTS_WIIU_ART=<out dir>`. They are EA's art, so they are never committed.
 - Not yet tested: input past these screens, and the game with real data (the
   game files are needed: see the README).

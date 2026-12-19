@@ -108,11 +108,20 @@ if(WIIU)
         ${TS_BUILD_NUMBER_CPP})
     target_link_libraries(thesims PRIVATE ts_gfx SDL2::SDL2main)
     wut_create_rpx(thesims)
+    # The home menu's icon and splash screens come from the player's own game (EA's art, never in this
+    # repository): make them with tools/make_wiiu_art.py and pass the folder as TS_WIIU_ART.
+    set(TS_WIIU_ART "" CACHE PATH "tools/make_wiiu_art.py's folder: the WUHB's icon and splash screens")
+    set(TS_WIIU_ART_ARGS)
+    if(TS_WIIU_ART AND EXISTS "${TS_WIIU_ART}/icon.png")
+        list(APPEND TS_WIIU_ART_ARGS ICON "${TS_WIIU_ART}/icon.png"
+             TVSPLASH "${TS_WIIU_ART}/tv_splash.png" DRCSPLASH "${TS_WIIU_ART}/drc_splash.png")
+    endif()
     wut_create_wuhb(thesims
         NAME "The Sims"
         SHORTNAME "The Sims"
         AUTHOR "The Sims Vita port"
-        CONTENT ${CMAKE_CURRENT_SOURCE_DIR}/../assets/ui_remaster)
+        CONTENT ${CMAKE_CURRENT_SOURCE_DIR}/../assets/ui_remaster
+        ${TS_WIIU_ART_ARGS})
 elseif(NOT VITA)
     add_executable(scan_install tools/scan_install.cpp)
     target_link_libraries(scan_install PRIVATE ts_engine)
