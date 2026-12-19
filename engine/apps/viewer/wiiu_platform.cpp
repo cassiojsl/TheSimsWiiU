@@ -312,16 +312,6 @@ uint32_t __wrap_KPADReadEx(KPADChan chan, KPADStatus *data, uint32_t count, KPAD
         ts::wiiu::remote_read(int(chan), data, n);
     return n;
 }
-// The Wii Remote is the game's own (remote_read): never opened as an SDL controller, whose reading of it
-// (on its side) pressed the GamePad's buttons' work twice.
-SDL_GameController *__real_SDL_GameControllerOpen(int index);
-SDL_GameController *__wrap_SDL_GameControllerOpen(int index)
-{
-    const char *name = SDL_JoystickNameForIndex(index);
-    if (name && std::strncmp(name, "Wii Remote", 10) == 0)
-        return nullptr;
-    return __real_SDL_GameControllerOpen(index);
-}
 // The mouse's state as SDL would give it (the right button held, for the view's drag): the remote's.
 uint32_t __real_SDL_GetMouseState(int *x, int *y);
 uint32_t __wrap_SDL_GetMouseState(int *x, int *y)
