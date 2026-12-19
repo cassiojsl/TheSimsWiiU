@@ -8818,15 +8818,24 @@ struct Viewer {
         std::string file, said;
         const ts::Family *f = nbhd_hood().family_in_house(house);
         family.dismiss();
+        // (The folder named as the Vita's card has it: on the Wii U, the SD card's.)
+        auto card = [](std::string t) {
+#if defined(__WIIU__)
+            const std::string vita = "ux0:data/TheSimsVita/Export";
+            if (const size_t at = t.find(vita); at != std::string::npos)
+                t.replace(at, vita.size(), "SD:/wiiu/data/TheSimsWiiU/Export");
+#endif
+            return t;
+        };
         if (export_lot(house, file, said))
-            family.ask(kExportTitle,
+            family.ask(kExportTitle, card(
                        f ? ts::trf("The %s family and their lot are ready for the PC: %s in the Export folder (ux0:data/TheSimsVita/Export). Copy it into the PC game's Import folder, then use Import Family on the PC.",
                                    f->name.c_str(), said.c_str())
                          : said.size() > 4 && said.compare(said.size() - 4, 4, ".iff") != 0
                                ? ts::trf("Lot %d is ready for the PC: %s in the Export folder (ux0:data/TheSimsVita/Export). Copy it into the PC game's Import folder, then use the Import button on that town's map on the PC.",
                                          house, said.c_str())
                                : ts::trf("Lot %d is ready for the PC: %s in the Export folder (ux0:data/TheSimsVita/Export). Copy it into the PC game's Houses folder, in place of the file of the same name.",
-                                         house, said.c_str()),
+                                         house, said.c_str())),
                        nullptr, false);
         else {
             std::printf("export: lot %d not written: %s\n", house, said.c_str());
@@ -10500,7 +10509,9 @@ struct Viewer {
             out.push_back({ 31, lx + 38, 92, 40 });
             for (int i = 0; i < 4; i++)
                 out.push_back({ i, lx, 148 + i * (b + 10), b });
+#if !defined(__WIIU__)   // (Ad hoc Share: the Vita's wireless, none on the Wii U)
             out.push_back({ 20, lx, 148 + 4 * (b + 10) + 10, b });
+#endif
             out.push_back({ 21, lx, 148 + 5 * (b + 10) + 10, b });   // Export to PC
             for (int i = 4; i < 8; i++)
                 out.push_back({ i, rx, 40 + (i - 4) * (b + 10), b });
@@ -10517,7 +10528,9 @@ struct Viewer {
                     out.push_back({ 0, int(224 * k), cy, bh });
                 for (int i = 0; i < 3; i++)
                     out.push_back({ kAreaReturn + i, int((350 + 50 * i) * k), cy, bh });
+#if !defined(__WIIU__)   // (Ad hoc Share: the Vita's wireless, none on the Wii U)
                 out.push_back({ 20, int(780.5f * k), cy, bh });   // Ad hoc Share, on every town's map (the user, 2026-11-11)
+#endif
                 // Export to PC too (the user, 2026-11-28: a town's lots are built on as well, and the original
                 // has a file of its own for each town's). TS_LOT_FILE_OLD=1: the neighbourhood's map alone.
                 if (!TS_ENV("TS_LOT_FILE_OLD"))
@@ -10535,7 +10548,9 @@ struct Viewer {
             // The game's internet button (nghui/inetbtn.bmp), where the original has it: its picture is
             // the banner's right end, 39 of its 800 wide and as tall as the bar, like the others'
             // (drawn smaller it looked too small: the user, 2026-11-11). Ad hoc Share.
+#if !defined(__WIIU__)   // (Ad hoc Share: the Vita's wireless, none on the Wii U)
             out.push_back({ 20, int(780.5f * k), cy, bh });
+#endif
             // Export to PC beside it, the same size, its ring 8 pixels from the internet button's (the
             // user's placing on the plan page, 2026-11-12): the rings are 30 of the 52 rows' scale wide.
             out.push_back({ 21, int(780.5f * k) - (30 * bh / 52 + 8), cy, bh });
