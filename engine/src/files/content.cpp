@@ -1,3 +1,4 @@
+#include "core/replace_file.h"
 #include "core/tls.h"
 #include "core/env.h"
 #include "core/endian.h"
@@ -181,8 +182,13 @@ void Content::index_characters(const std::vector<std::string> *only, bool animat
             }
         }
     };
+    size_t to_read = 0, read_so_far = 0;   // (for the percentage on the first start's screen)
+    for (const auto &entry : files_)
+        to_read += ends_with(entry.first, ".cmx.bcf") || ends_with(entry.first, ".cmx");
     for (const auto &[name, ref] : files_) {
         const bool binary = ends_with(name, ".cmx.bcf");
+        if (binary || ends_with(name, ".cmx"))
+            g_install_fraction = 0.75f + 0.25f * float(read_so_far++) / float(to_read ? to_read : 1);
         if (!binary && !ends_with(name, ".cmx"))
             continue;
         if (only && std::find(only->begin(), only->end(), name) == only->end())
@@ -501,7 +507,7 @@ bool Content::save_index(const std::string &file, uint64_t signature) const
             return false;
     }
     std::error_code ec;
-    std::filesystem::rename(std::filesystem::u8path(temp), std::filesystem::u8path(file), ec);
+    replace_file(std::filesystem::u8path(temp), std::filesystem::u8path(file), ec);
     return !ec;
 }
 
@@ -563,7 +569,7 @@ bool Content::save_suits(const std::string &file, uint64_t signature)
             return false;
     }
     std::error_code ec;
-    std::filesystem::rename(std::filesystem::u8path(temp), std::filesystem::u8path(file), ec);
+    replace_file(std::filesystem::u8path(temp), std::filesystem::u8path(file), ec);
     return !ec;
 }
 

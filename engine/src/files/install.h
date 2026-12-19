@@ -83,6 +83,9 @@ std::vector<std::string> list_folder(const std::string &dir);
 // Called (when set) for each file the indexing touches: the first start's scan, the install's
 // signature and the files read meanwhile, so a slow card shows that it is moving.
 extern void (*g_install_tick)();
+// How far the first start's indexing has gone, 0 to 1 (the walk of the install up to 0.75, the
+// character files' read after it): for the percentage on the screen.
+extern float g_install_fraction;
 
 // Returns the number of archives visited.
 int walk_install(const std::string &root, const InstallVisitor &v);

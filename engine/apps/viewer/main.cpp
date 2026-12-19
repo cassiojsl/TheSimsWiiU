@@ -11,6 +11,7 @@
 //   --size <w> <h>               window size (default 960 544, the Vita's screen)
 //   --shot <out.png>             draw one frame off-screen, save it and quit
 //   --bench <frames>             with --shot: time that many frames first
+#include "core/replace_file.h"
 #include "core/console.h"
 #include <SDL.h>
 #if defined(__WIIU__)
@@ -7551,7 +7552,7 @@ struct Viewer {
                 fs::remove(fs::u8path(file), ec);
                 fs::remove(from, ec);
             } else {
-                fs::rename(from, fs::u8path(file), ec);
+                ts::replace_file(from, fs::u8path(file), ec);
             }
         }
         fs::remove(fs::u8path(path + ".warm"), ec);   // (the list of what the old lot read)
@@ -12921,7 +12922,7 @@ struct Viewer {
         const bool ok = std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
         std::fclose(f);
         if (ok)
-            fs::rename(fs::u8path(temp), fs::u8path(path), ec);
+            ts::replace_file(fs::u8path(temp), fs::u8path(path), ec);
         return ok && !ec;
     }
     void save_writer_run()
@@ -12983,7 +12984,7 @@ struct Viewer {
         const bool ok = std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
         std::fclose(f);
         if (ok)
-            fs::rename(fs::u8path(temp), fs::u8path(path), ec);
+            ts::replace_file(fs::u8path(temp), fs::u8path(path), ec);
         return ok && !ec;
     }
 
@@ -21273,7 +21274,8 @@ int main(int argc, char **argv)
             return;
         index_drawn = Clock::now();
         SDL_PumpEvents();
-        splash_frame(splash_was, (index_detail.empty() ? std::string() : index_detail + "  ") + std::to_string(index_files), {}, 1);
+        splash_frame(splash_was, (index_detail.empty() ? std::string() : index_detail + "  ") +
+                                    std::to_string(int(ts::g_install_fraction * 100.0f)) + "%", {}, 1);
     };
     ts::g_install_tick = [] { index_tick(); };
 #else

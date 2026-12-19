@@ -369,6 +369,7 @@ bool is_character_name(const std::string &name)
 }
 
 void (*g_install_tick)() = nullptr;
+float g_install_fraction = 0;
 
 namespace {
 
@@ -521,7 +522,10 @@ int walk_install(const std::string &root, const InstallVisitor &v)
     std::vector<uint8_t> buf;
     // (list_install: lexical paths and error codes only: the Vita's C library may lack realpath, and an
     // exception there would end the program.)
-    for (const ListedFile &lf : list_install(root)) {
+    const std::vector<ListedFile> listed = list_install(root);
+    size_t done = 0;
+    for (const ListedFile &lf : listed) {
+        g_install_fraction = 0.75f * float(done++) / float(listed.size());
         const std::string &rel = lf.rel;
         std::string ext = fold_path(fs::u8path(lf.rel).extension().u8string());
         if (ext == ".far") {
