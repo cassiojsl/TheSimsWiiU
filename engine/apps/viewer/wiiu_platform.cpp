@@ -16,6 +16,8 @@
 
 #include <cstdio>
 #include <filesystem>
+#include <thread>
+#include <unistd.h>
 
 namespace ts::wiiu {
 
@@ -41,6 +43,16 @@ void start()
         std::setvbuf(stdout, nullptr, _IOLBF, 1 << 14);
     if (std::freopen(TS_CARD_APP "/log.txt", "a", stderr))
         std::setvbuf(stderr, nullptr, _IONBF, 0);
+    // The log made lasting on the card every 2 s (fsync: the file system's own cache written out): a
+    // console that freezes is switched off with POWER, and what was only in the cache was lost with it,
+    // the watchdog's lines on where it stuck among them.
+    std::thread([] {
+        for (;;) {
+            std::this_thread::sleep_for(std::chrono::seconds(2));
+            std::fflush(stdout);
+            fsync(fileno(stdout));
+        }
+    }).detach();
 }
 
 bool start_gpu(int w, int h, const char **error)
