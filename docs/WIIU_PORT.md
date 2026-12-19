@@ -95,5 +95,13 @@ LAN sharing in place of Ad hoc, and the GamePad as a second screen (the catalogu
   and L/R, the Vita's button line cut off its picture (`docs/wiiu_guide_touch.png`).
   `TS_GUIDE_PREVIEW=1` or `2` in env.txt shows a page on the no-files screen, to see it
   without the game (L/R turn the page, A quits).
+- With the game's files (Complete Collection) in Cemu: the game loads in about 6 s, the
+  neighbourhood shows with its houses and the families' rollovers (`docs/wiiu_cemu_hood.png`),
+  and the Goths' lot plays: the Sims are drawn and move, the game's own scripts run (the car
+  pool and school bus messages), the clock runs and the pie menu opens
+  (`docs/wiiu_cemu_lot.png`). Fixed on the way: drawing on the main thread (GX2's command
+  buffer is the main core's; the render thread hung the first swap) and the houses' THMB
+  numbers read as little-endian. Cemu here draws on a software GPU (llvmpipe), so its
+  12-40 fps say nothing of a console's.
 - Not yet tested: input past these screens, and the game with real data (the
   game files are needed: see the README).
