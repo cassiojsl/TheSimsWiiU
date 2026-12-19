@@ -28,6 +28,12 @@ std::string base_name(const std::string &path)
     return cut == std::string::npos ? p : p.substr(cut + 1);
 }
 
+// The chunks index_objects reads: the rest of each IFF (sprites, mostly) is skipped on the card.
+bool index_chunk(const char *type)
+{
+    return !std::strcmp(type, "OBJD") || !std::strcmp(type, "CTSS") || !std::strcmp(type, "GLOB");
+}
+
 } // namespace
 
 bool Content::open(const std::string &root, std::string &error)
@@ -41,6 +47,7 @@ bool Content::open(const std::string &root, std::string &error)
     };
     v.other = [&](const std::string &where, const FileRef &ref) { files_.emplace(base_name(where), ref); };
     v.error = [&](const std::string &, const std::string &) { errors++; };
+    v.wanted = index_chunk;
     if (walk_install(root, v) == 0) {
         error = "no FAR archives found under " + root;
         return false;
@@ -76,6 +83,7 @@ int Content::add_folder(const std::string &dir)
         if (files_.emplace(base_name(where), ref).second)
             added.push_back(base_name(where));
     };
+    v.wanted = index_chunk;
     v.error = [&](const std::string &where, const std::string &why) {
         std::printf("added content: %s: %s\n", where.c_str(), why.c_str());
     };

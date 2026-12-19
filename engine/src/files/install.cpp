@@ -3,6 +3,7 @@
 #include "files/install.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 
 #include <filesystem>
@@ -362,6 +363,77 @@ bool is_character_name(const std::string &name)
     return false;
 }
 
+namespace {
+
+// Reads a file through a window of kWindow bytes: a read beyond the window moves it there, and a short
+// skip is read through rather than seeked (a seek on a memory card costs more than reading past a few
+// kilobytes).
+class WindowReader {
+public:
+    static constexpr size_t kWindow = 256 * 1024;
+    explicit WindowReader(const std::string &path) : f_(std::fopen(path.c_str(), "rb")), buf_(kWindow) {}
+    ~WindowReader() { if (f_) std::fclose(f_); }
+    bool ok() const { return f_ != nullptr; }
+    uint64_t bytes() const { return bytes_; }
+    bool read(uint64_t pos, uint8_t *out, size_t n)
+    {
+        while (n) {
+            if (pos < start_ || pos >= start_ + have_) {
+                if (std::fseek(f_, long(pos), SEEK_SET) != 0)
+                    return false;
+                start_ = pos;
+                have_ = std::fread(buf_.data(), 1, buf_.size(), f_);
+                bytes_ += have_;
+                if (!have_)
+                    return false;
+            }
+            const size_t at = size_t(pos - start_), take = std::min(n, have_ - at);
+            std::memcpy(out, buf_.data() + at, take);
+            out += take, pos += take, n -= take;
+        }
+        return true;
+    }
+private:
+    std::FILE *f_;
+    std::vector<uint8_t> buf_;
+    uint64_t start_ = 0;
+    size_t have_ = 0;
+    uint64_t bytes_ = 0;
+};
+
+// The IFF at [base, base+size) of `r`, made of its wanted chunks alone (their headers as they were).
+bool read_wanted_chunks(WindowReader &r, uint64_t base, uint32_t size, const InstallVisitor &v, std::vector<uint8_t> &out)
+{
+    constexpr size_t kHead = 64, kChunkHead = 76;
+    if (size < kHead)
+        return false;
+    out.resize(kHead);
+    if (!r.read(base, out.data(), kHead))
+        return false;
+    std::memset(out.data() + 60, 0, 4);   // (no resource map: it would point into the whole file)
+    uint64_t at = kHead;
+    uint8_t head[kChunkHead];
+    while (at + kChunkHead <= size) {
+        if (!r.read(base + at, head, kChunkHead))
+            return false;
+        const uint32_t total = uint32_t(head[4]) << 24 | uint32_t(head[5]) << 16 | uint32_t(head[6]) << 8 | head[7];
+        if (total < kChunkHead || total > size - at)
+            break;   // (parse_iff says what is wrong, if it is wrong)
+        char type[5] = { char(head[0]), char(head[1]), char(head[2]), char(head[3]), 0 };
+        if (v.wanted(type)) {
+            const size_t o = out.size();
+            out.resize(o + total);
+            std::memcpy(out.data() + o, head, kChunkHead);
+            if (!r.read(base + at + kChunkHead, out.data() + o + kChunkHead, total - kChunkHead))
+                return false;
+        }
+        at += total;
+    }
+    return true;
+}
+
+} // namespace
+
 int walk_install(const std::string &root, const InstallVisitor &v)
 {
     int archives = 0;
@@ -388,6 +460,9 @@ int walk_install(const std::string &root, const InstallVisitor &v)
             }
             archives++;
             std::ifstream f(de.path(), std::ios::binary);
+            std::unique_ptr<WindowReader> wr;
+            if (v.wanted)
+                wr = std::make_unique<WindowReader>(de.path().u8string());
             for (const FarEntry &e : far.entries) {
                 FileRef ref{ de.path().u8string(), e.offset, e.size };
                 if (v.other && is_character_name(e.name)) {
@@ -396,6 +471,14 @@ int walk_install(const std::string &root, const InstallVisitor &v)
                 }
                 if (!is_iff_name(e.name))
                     continue;
+                if (wr) {
+                    if (!wr->ok() || !read_wanted_chunks(*wr, e.offset, e.size, v, buf)) {
+                        v.error(rel + ":" + e.name, "can't read entry");
+                        continue;
+                    }
+                    v.iff({ rel + ":" + e.name, ref, buf.data(), buf.size() });
+                    continue;
+                }
                 buf.resize(e.size);
                 f.seekg(std::streamoff(e.offset));
                 if (!f.read(reinterpret_cast<char *>(buf.data()), e.size)) {
@@ -405,6 +488,15 @@ int walk_install(const std::string &root, const InstallVisitor &v)
                 }
                 v.iff({ rel + ":" + e.name, ref, buf.data(), buf.size() });
             }
+        } else if (is_iff_name(rel) && v.wanted) {
+            std::error_code size_ec;
+            const uint32_t size = uint32_t(de.file_size(size_ec));
+            WindowReader wr(de.path().u8string());
+            if (size_ec || !wr.ok() || !read_wanted_chunks(wr, 0, size, v, buf)) {
+                v.error(rel, "can't read file");
+                continue;
+            }
+            v.iff({ rel, { de.path().u8string(), 0, size }, buf.data(), buf.size() });
         } else if (is_iff_name(rel)) {
             if (!read_file(de.path().u8string(), buf)) {
                 v.error(rel, "can't read file");

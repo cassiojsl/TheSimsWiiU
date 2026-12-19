@@ -72,6 +72,9 @@ struct InstallVisitor {
     // Optional: every character file (is_character_name), located but not read.
     std::function<void(const std::string &where, const FileRef &ref)> other;
     std::function<void(const std::string &where, const std::string &error)> error;
+    // Optional: the chunk types `iff` needs. When set, only those chunks are read (the others are
+    // skipped on the card), and `iff` gets a smaller IFF made of them alone, its offsets its own.
+    std::function<bool(const char *type)> wanted;
 };
 
 // The names of the files in folder `dir` (not its subfolders), in no particular order.
