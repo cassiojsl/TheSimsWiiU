@@ -107,6 +107,8 @@ if(WIIU)
         apps/viewer/audio.cpp apps/viewer/ambience.cpp apps/viewer/adhoc_link.cpp apps/viewer/wiiu_platform.cpp
         ${TS_BUILD_NUMBER_CPP})
     target_link_libraries(thesims PRIVATE ts_gfx SDL2::SDL2main)
+    # The Wii Remote's pointer as the mouse (apps/viewer/wiiu_platform.cpp): SDL's reads of the remotes pass there first.
+    target_link_options(thesims PRIVATE -Wl,--wrap=KPADReadEx -Wl,--wrap=SDL_GetMouseState)
     wut_create_rpx(thesims)
     # The home menu's icon and splash screens come from the player's own game (EA's art, never in this
     # repository): make them with tools/make_wiiu_art.py and pass the folder as TS_WIIU_ART.
