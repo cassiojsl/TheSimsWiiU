@@ -222,6 +222,8 @@ void stop()
     trace("ProcUI let go: done");
 }
 
+bool exiting() { return !running; }
+
 SDL_Window *window() { return reinterpret_cast<SDL_Window *>(&fake_window); }
 SDL_GLContext context() { return &fake_context; }
 void *no_proc(const char *) { return nullptr; }

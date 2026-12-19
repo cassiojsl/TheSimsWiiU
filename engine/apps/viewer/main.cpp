@@ -25489,6 +25489,12 @@ int main(int argc, char **argv)
         ts::g_gl_mine.store([]() -> bool { return g_render_mode < 2 || !g_render.made() || g_render.on_thread(); });
     }
     while (running) {
+#if defined(__WIIU__)
+        // The system ending the title (HOME's Close): out at once, whatever is open. Its SDL_QUIT alone could
+        // be taken by a mode's own events (buy mode: the loop went on, the Wii U Menu stuck loading).
+        if (ts::wiiu::exiting())
+            break;
+#endif
         if (v.quit_wanted)   // the Quit box answered (Q)
             break;
         int w, h;

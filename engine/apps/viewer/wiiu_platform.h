@@ -21,6 +21,8 @@ bool start_gpu(int w, int h, const char **error);
 void swap();
 void drawable_size(int *w, int *h);
 void stop();
+// The system has asked the title to end (HOME's Close).
+bool exiting();
 void trace(const char *what);
 
 SDL_Window *window();
