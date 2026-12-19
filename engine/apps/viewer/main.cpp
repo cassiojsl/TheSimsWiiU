@@ -21255,11 +21255,27 @@ int main(int argc, char **argv)
         return 1;
     }
     // (the first start indexes the card: say why it takes a while; a language's first start too)
-    progress(0, fs::exists(fs::u8path(TS_CARD_APP "/" + index_cache_name()))
+    const std::string index_detail = fs::exists(fs::u8path(TS_CARD_APP "/" + index_cache_name()))
                     ? std::string()
                     : fs::exists(fs::u8path(TS_CARD_APP "/index.cache"))
                     ? std::string(ts::tr("The first start in a new language indexes the game's files again: a few minutes."))
-                    : std::string(ts::tr("The first start indexes the game's files: a few minutes from a memory card.")));
+                    : std::string(ts::tr("The first start indexes the game's files: a few minutes from a memory card."));
+    progress(0, index_detail);
+    // While it indexes, the screen says how many files it has gone through (twice a second), and the log
+    // too (every thousand), so a slow card shows that it is moving.
+    static std::function<void()> index_tick;
+    static unsigned index_files = 0;
+    static auto index_drawn = Clock::now();
+    index_tick = [&] {
+        if (++index_files % 1000 == 0)
+            std::printf("indexing: %u files\n", index_files);
+        if (!splash_ok || ms_since(index_drawn) < 500)
+            return;
+        index_drawn = Clock::now();
+        SDL_PumpEvents();
+        splash_frame(splash_was, (index_detail.empty() ? std::string() : index_detail + "  ") + std::to_string(index_files), {}, 1);
+    };
+    ts::g_install_tick = [] { index_tick(); };
 #else
     progress(0);
 #endif
@@ -21283,6 +21299,9 @@ int main(int argc, char **argv)
         std::fprintf(stderr, "%s\n", err.c_str());
         return 1;
     }
+#if TS_CONSOLE
+    ts::g_install_tick = nullptr;
+#endif
     std::printf("install indexed in %.0f ms%s\n", ms_since(t), content.loaded_from_cache() ? " (from the cache)" : "");
     if (content.suits_indexed()) {   // (the table of the suits' files, Content::suit_files: how it came and what it cost this start)
         const ts::Content::SuitTableMade &made = content.suit_table_made();

@@ -80,6 +80,10 @@ struct InstallVisitor {
 // The names of the files in folder `dir` (not its subfolders), in no particular order.
 std::vector<std::string> list_folder(const std::string &dir);
 
+// Called (when set) for each file the indexing touches: the first start's scan, the install's
+// signature and the files read meanwhile, so a slow card shows that it is moving.
+extern void (*g_install_tick)();
+
 // Returns the number of archives visited.
 int walk_install(const std::string &root, const InstallVisitor &v);
 

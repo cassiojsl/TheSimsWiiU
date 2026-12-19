@@ -303,6 +303,8 @@ bool read_ref(const FileRef &ref, std::vector<uint8_t> &out)
 
 bool read_ref_direct(const FileRef &ref, std::vector<uint8_t> &out)
 {
+    if (g_install_tick)
+        g_install_tick();
     std::lock_guard<std::mutex> lock(g_open_mutex);
     auto it = std::find_if(g_open.begin(), g_open.end(), [&](const auto &o) { return o.first == ref.path; });
     if (it == g_open.end()) {
@@ -362,6 +364,8 @@ bool is_character_name(const std::string &name)
     }
     return false;
 }
+
+void (*g_install_tick)() = nullptr;
 
 namespace {
 
@@ -444,6 +448,8 @@ int walk_install(const std::string &root, const InstallVisitor &v)
     std::error_code ec;
     for (fs::recursive_directory_iterator it(base, fs::directory_options::follow_directory_symlink, ec), end; !ec && it != end; it.increment(ec)) {
         const fs::directory_entry &de = *it;
+        if (g_install_tick)
+            g_install_tick();
         std::error_code type_ec;
         if (!de.is_regular_file(type_ec))
             continue;
@@ -464,6 +470,8 @@ int walk_install(const std::string &root, const InstallVisitor &v)
             if (v.wanted)
                 wr = std::make_unique<WindowReader>(de.path().u8string());
             for (const FarEntry &e : far.entries) {
+                if (g_install_tick)
+                    g_install_tick();
                 FileRef ref{ de.path().u8string(), e.offset, e.size };
                 if (v.other && is_character_name(e.name)) {
                     v.other(rel + ":" + e.name, ref);
@@ -581,6 +589,8 @@ uint64_t install_signature(const std::string &root)
     std::error_code ec;
     for (fs::recursive_directory_iterator it(base, fs::directory_options::follow_directory_symlink, ec), end; !ec && it != end; it.increment(ec)) {
         const fs::directory_entry &de = *it;
+        if (g_install_tick)
+            g_install_tick();
         std::error_code e;
         if (!de.is_regular_file(e))
             continue;
