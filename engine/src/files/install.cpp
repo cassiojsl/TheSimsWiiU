@@ -13,6 +13,9 @@
 #include <psp2/io/dirent.h>
 #include <psp2/io/stat.h>
 #endif
+#if defined(__WIIU__)
+#include <coreinit/filesystem.h>
+#endif
 
 #include "core/strings.h"
 #include "files/far.h"
@@ -438,41 +441,107 @@ bool read_wanted_chunks(WindowReader &r, uint64_t base, uint32_t size, const Ins
 
 } // namespace
 
-int walk_install(const std::string &root, const InstallVisitor &v)
+// Every regular file under `root`, depth first in the directory's own order (as
+// recursive_directory_iterator gives them), with its size.
+struct ListedFile {
+    std::string path, rel;
+    uint64_t size;
+};
+
+#if defined(__WIIU__)
+// The Wii U: the system's FSReadDir gives each entry's size and kind with its name, where the C
+// library's readdir drops them and costs a stat for each file on the card (a slow call there).
+// The list is kept, so the signature and the walk that follows read the card's folders once.
+std::vector<ListedFile> list_install(const std::string &root)
 {
-    int archives = 0;
-    std::vector<uint8_t> buf;
+    static std::string listed_root;
+    static std::vector<ListedFile> listed;
+    if (listed_root == root && !listed.empty())
+        return listed;
+    static FSClient client;
+    static FSCmdBlock block;
+    static bool ready = false;
+    if (!ready) {
+        FSInit();
+        FSAddClient(&client, FS_ERROR_FLAG_ALL);
+        FSInitCmdBlock(&block);
+        ready = true;
+    }
+    std::vector<ListedFile> out;
+    const std::string sys = root.compare(0, 3, "fs:") == 0 ? root.substr(3) : root;
+    std::function<void(const std::string &, const std::string &)> walk = [&](const std::string &dir, const std::string &rel) {
+        FSDirectoryHandle h;
+        if (FSOpenDir(&client, &block, (sys + (rel.empty() ? "" : "/" + rel)).c_str(), &h, FS_ERROR_FLAG_ALL) != FS_STATUS_OK)
+            return;
+        FSDirectoryEntry e;
+        while (FSReadDir(&client, &block, h, &e, FS_ERROR_FLAG_ALL) == FS_STATUS_OK) {
+            if (g_install_tick)
+                g_install_tick();
+            const std::string name = e.name;
+            if (name == "." || name == "..")
+                continue;
+            const std::string sub = rel.empty() ? name : rel + "/" + name;
+            if (e.info.flags & FS_STAT_DIRECTORY)
+                walk(dir + "/" + name, sub);
+            else
+                out.push_back({ dir + "/" + name, sub, e.info.size });
+        }
+        FSCloseDir(&client, &block, h, FS_ERROR_FLAG_ALL);
+    };
+    std::string top = root;
+    while (top.size() > 1 && top.back() == '/')
+        top.pop_back();
+    walk(top, "");
+    listed_root = root;
+    listed = out;
+    return out;
+}
+#else
+std::vector<ListedFile> list_install(const std::string &root)
+{
+    std::vector<ListedFile> out;
     fs::path base = fs::u8path(root);
-    // Lexical paths and error codes only: the Vita's C library may lack
-    // realpath, and an exception there would end the program.
     std::error_code ec;
     for (fs::recursive_directory_iterator it(base, fs::directory_options::follow_directory_symlink, ec), end; !ec && it != end; it.increment(ec)) {
         const fs::directory_entry &de = *it;
         if (g_install_tick)
             g_install_tick();
-        std::error_code type_ec;
-        if (!de.is_regular_file(type_ec))
+        std::error_code e;
+        if (!de.is_regular_file(e))
             continue;
-        std::string rel = de.path().lexically_relative(base).generic_u8string();
-        std::string ext = fold_path(de.path().extension().u8string());
+        out.push_back({ de.path().u8string(), de.path().lexically_relative(base).generic_u8string(), uint64_t(de.file_size(e)) });
+    }
+    return out;
+}
+#endif
+
+int walk_install(const std::string &root, const InstallVisitor &v)
+{
+    int archives = 0;
+    std::vector<uint8_t> buf;
+    // (list_install: lexical paths and error codes only: the Vita's C library may lack realpath, and an
+    // exception there would end the program.)
+    for (const ListedFile &lf : list_install(root)) {
+        const std::string &rel = lf.rel;
+        std::string ext = fold_path(fs::u8path(lf.rel).extension().u8string());
         if (ext == ".far") {
             // Only the manifest and the IFF entries are read: most of the
             // bytes in the big archives are sounds.
             FarArchive far;
             std::string err;
-            if (!read_far_manifest(de.path().u8string(), far, err)) {
+            if (!read_far_manifest(lf.path, far, err)) {
                 v.error(rel, err);
                 continue;
             }
             archives++;
-            std::ifstream f(de.path(), std::ios::binary);
+            std::ifstream f(fs::u8path(lf.path), std::ios::binary);
             std::unique_ptr<WindowReader> wr;
             if (v.wanted)
-                wr = std::make_unique<WindowReader>(de.path().u8string());
+                wr = std::make_unique<WindowReader>(lf.path);
             for (const FarEntry &e : far.entries) {
                 if (g_install_tick)
                     g_install_tick();
-                FileRef ref{ de.path().u8string(), e.offset, e.size };
+                FileRef ref{ lf.path, e.offset, e.size };
                 if (v.other && is_character_name(e.name)) {
                     v.other(rel + ":" + e.name, ref);
                     continue;
@@ -497,23 +566,21 @@ int walk_install(const std::string &root, const InstallVisitor &v)
                 v.iff({ rel + ":" + e.name, ref, buf.data(), buf.size() });
             }
         } else if (is_iff_name(rel) && v.wanted) {
-            std::error_code size_ec;
-            const uint32_t size = uint32_t(de.file_size(size_ec));
-            WindowReader wr(de.path().u8string());
-            if (size_ec || !wr.ok() || !read_wanted_chunks(wr, 0, size, v, buf)) {
+            const uint32_t size = uint32_t(lf.size);
+            WindowReader wr(lf.path);
+            if (!wr.ok() || !read_wanted_chunks(wr, 0, size, v, buf)) {
                 v.error(rel, "can't read file");
                 continue;
             }
-            v.iff({ rel, { de.path().u8string(), 0, size }, buf.data(), buf.size() });
+            v.iff({ rel, { lf.path, 0, size }, buf.data(), buf.size() });
         } else if (is_iff_name(rel)) {
-            if (!read_file(de.path().u8string(), buf)) {
+            if (!read_file(lf.path, buf)) {
                 v.error(rel, "can't read file");
                 continue;
             }
-            v.iff({ rel, { de.path().u8string(), 0, uint32_t(buf.size()) }, buf.data(), buf.size() });
+            v.iff({ rel, { lf.path, 0, uint32_t(buf.size()) }, buf.data(), buf.size() });
         } else if (v.other && is_character_name(rel)) {
-            std::error_code size_ec;
-            v.other(rel, { de.path().u8string(), 0, uint32_t(de.file_size(size_ec)) });
+            v.other(rel, { lf.path, 0, uint32_t(lf.size) });
         }
     }
     return archives;
@@ -585,17 +652,8 @@ uint64_t install_signature(const std::string &root)
     };
     walk(root, "");
 #else
-    fs::path base = fs::u8path(root);
-    std::error_code ec;
-    for (fs::recursive_directory_iterator it(base, fs::directory_options::follow_directory_symlink, ec), end; !ec && it != end; it.increment(ec)) {
-        const fs::directory_entry &de = *it;
-        if (g_install_tick)
-            g_install_tick();
-        std::error_code e;
-        if (!de.is_regular_file(e))
-            continue;
-        keep(de.path().lexically_relative(base).generic_u8string(), uint64_t(de.file_size(e)));
-    }
+    for (const ListedFile &lf : list_install(root))
+        keep(lf.rel, lf.size);
 #endif
     std::sort(files.begin(), files.end());
     for (const auto &[rel, size] : files) {
