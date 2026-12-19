@@ -27509,11 +27509,17 @@ int main(int argc, char **argv)
             fps_at = Clock::now();
         }
     }
+#if defined(__WIIU__)
+    ts::wiiu::trace("the game's loop over");
+#endif
     ts::drop_poses();
     render_thread.stop();   // (the GL is this thread's again)
     render_mode = 0;
     if (!v.quit_wanted)   // (the Quit box: saved already on Yes, not on No)
         v.save_game();
+#if defined(__WIIU__)
+    ts::wiiu::trace("saved");
+#endif
     for (SDL_GameController *pad : pads)
         SDL_GameControllerClose(pad);
     SDL_GL_DeleteContext(context);
@@ -27521,8 +27527,10 @@ int main(int argc, char **argv)
     // The sound (AX) and SDL let go before the console goes back to the system: a title that still
     // holds them leaves the Wii U Menu stuck on its loading screen.
     v.audio.close();
+    ts::wiiu::trace("the sound let go");
     remote::stop();
     SDL_Quit();
+    ts::wiiu::trace("SDL let go");
     ts::wiiu::stop();
 #else
     SDL_DestroyWindow(window);
@@ -27536,6 +27544,9 @@ int main(int argc, char **argv)
     v.save_writer_flush();   // (the saves' background writes done: the Viewer's destructor, which joins them, won't run)
     ts::log_flush();
     sceKernelExitProcess(0);
+#endif
+#if defined(__WIIU__)
+    ts::wiiu::trace("main's end (the Viewer's threads joined next)");
 #endif
     return 0;
 }

@@ -117,6 +117,14 @@ void remote_read(int chan, KPADStatus *data, uint32_t n)
 }
 } // namespace
 
+// A step of the ending in the log, on the card at once (where a hang on the way out stopped).
+void trace(const char *what)
+{
+    std::printf("exit: %s\n", what);
+    std::fflush(stdout);
+    fsync(fileno(stdout));
+}
+
 void start()
 {
     WHBProcInit();
@@ -162,8 +170,11 @@ void process_messages()
 {
     while (running) {
         const ProcUIStatus status = ProcUIProcessMessages(TRUE);
-        if (status == PROCUI_STATUS_EXITING)
+        if (status == PROCUI_STATUS_EXITING) {
             running = false;
+            ts::gx2gl::lose();
+            std::printf("exit: the system ends the title\n");
+        }
         else if (status == PROCUI_STATUS_RELEASE_FOREGROUND)
             ProcUIDrawDoneRelease();
         else
@@ -196,8 +207,9 @@ void stop()
 {
     if (stopped.exchange(true))
         return;
-    std::fflush(stdout);
+    trace("the GPU let go");
     ts::gx2gl::shutdown();
+    trace("the GPU let go: done");
     // Quitting on its own (not the HOME menu's close): ask for the Wii U Menu, then let ProcUI
     // run until the system says the title may end.
     if (running) {
@@ -205,7 +217,9 @@ void stop()
         while (running)
             process_messages();
     }
+    trace("ProcUI let go");
     WHBProcShutdown();
+    trace("ProcUI let go: done");
 }
 
 SDL_Window *window() { return reinterpret_cast<SDL_Window *>(&fake_window); }

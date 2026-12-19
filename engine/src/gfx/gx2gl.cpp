@@ -182,8 +182,14 @@ GX2Sampler samplers[2][2];   // [clamp][linear]
 GLuint present_program = 0, clear_program = 0;
 GLint present_tex = -1, present_xform = -1, clear_color_u = -1;
 
+// The system has the GPU back (HOME's Close): nothing more is sent to it, nor waited for. A wait or a draw
+// then never ended, and the Wii U Menu stayed on its loading screen.
+bool lost = false;
+
 void wait_gpu()
 {
+    if (lost)
+        return;
     GX2DrawDone();
     batch++;
     ring_at = 0;
@@ -477,6 +483,8 @@ void *ring_take(size_t size)
 // Draws `count` vertices from the attribute arrays with the current program.
 void draw_vertices(GLint first, GLsizei count)
 {
+    if (lost)
+        return;
     Program *p = find(programs, st.program);
     if (!p || count <= 0)
         return;
@@ -700,6 +708,8 @@ void glBlendFunc(GLenum, GLenum) {}   // (the renderer only asks for SRC_ALPHA, 
 
 void glClear(GLbitfield mask)
 {
+    if (lost)
+        return;
     const Target t = target();
     if (!t.color)
         return;
@@ -780,11 +790,17 @@ void glDrawArrays(GLenum, GLint first, GLsizei count) { draw_vertices(first, cou
 
 void glFinish()
 {
+    if (lost)
+        return;
     GX2Flush();
     wait_gpu();
 }
 
-void glFlush() { GX2Flush(); }
+void glFlush()
+{
+    if (!lost)
+        GX2Flush();
+}
 
 void glGenTextures(GLsizei n, GLuint *ids)
 {
@@ -812,7 +828,7 @@ void glPixelStorei(GLenum pname, GLint param)
 void glReadPixels(GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, GLenum, void *pixels)
 {
     const Target t = target();
-    if (!t.color || !t.color->made || !pixels)
+    if (!t.color || !t.color->made || !pixels || lost)
         return;
     flush_target(*t.color);
     GX2Flush();
@@ -1304,8 +1320,12 @@ static void draw_screen(float w, float h)
     st = saved;
 }
 
+void lose() { lost = true; }
+
 void present()
 {
+    if (lost)
+        return;
     if (Texture *t = find(textures, screen_texture))
         flush_target(*t);
     WHBGfxBeginRender();
@@ -1335,7 +1355,8 @@ void shutdown()
     if (!gfx_up)
         return;
     gfx_up = false;
-    GX2DrawDone();
+    if (!lost)
+        GX2DrawDone();
     WHBGfxShutdown();
 }
 

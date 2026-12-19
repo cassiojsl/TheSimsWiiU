@@ -21,6 +21,7 @@ bool start_gpu(int w, int h, const char **error);
 void swap();
 void drawable_size(int *w, int *h);
 void stop();
+void trace(const char *what);
 
 SDL_Window *window();
 SDL_GLContext context();
