@@ -100,24 +100,6 @@ const struct {
 };
 uint32_t remote_held[4];
 
-// The pointer drives the mouse only once taken up: A or B pressed while it points (not its moving: a
-// remote lying pointed at the sensor bar shakes, and a light's glint makes it jump). Each frame's motion
-// turned the game to the mouse's ways, the GamePad's D-pad no longer stepping from house to house (the
-// user, 2026-12-19). The GamePad (or another controller SDL reads) used again puts it down.
-bool pointer_taken = false;
-float anchor_x = -1, anchor_y = -1;
-bool watching = false;
-
-int SDLCALL watch_events(void *, SDL_Event *e)
-{
-    if (((e->type == SDL_CONTROLLERBUTTONDOWN && e->cbutton.which != -1) ||
-         (e->type == SDL_CONTROLLERAXISMOTION && e->caxis.which != -1 && std::abs(int(e->caxis.value)) > 12000) ||
-         e->type == SDL_FINGERDOWN)) {
-        pointer_taken = false;
-        anchor_x = anchor_y = -1;
-    }
-    return 1;
-}
 float stick_x[4], stick_y[4];
 
 void remote_read(int chan, KPADStatus *data, uint32_t n)
@@ -155,29 +137,17 @@ void remote_read(int chan, KPADStatus *data, uint32_t n)
     uint32_t buttons = now.hold & ~(WPAD_BUTTON_A | WPAD_BUTTON_B);
     if (!(on || p.held))
         buttons = now.hold;
-    if (!watching) {
-        watching = true;
-        SDL_AddEventWatch(watch_events, nullptr);
-    }
     if (on) {
         const float x = std::clamp((now.pos.x + 1.0f) * 0.5f, 0.0f, 1.0f) * float(view_w - 1);
         const float y = std::clamp((now.pos.y + 1.0f) * 0.5f, 0.0f, 1.0f) * float(view_h - 1);
-        if (!pointer_taken) {
-            if (anchor_x < 0)
-                anchor_x = x, anchor_y = y;
-            if (held)
-                pointer_taken = true, p.on = false;   // (its first motion sent below)
-        }
         const bool moved = !p.on || std::fabs(x - p.x) >= 1.0f || std::fabs(y - p.y) >= 1.0f;
         p.x = x, p.y = y;
-        if (pointer_taken && (moved || held != p.held))
+        if (moved || held != p.held)
             pointer_owner = chan;
-        if (pointer_taken && pointer_owner == chan && moved)
+        if (pointer_owner == chan && moved)
             push_motion(x, y);
     }
     p.on = on;
-    if (!pointer_taken)
-        held = 0;   // (A and B the controller's below until it is)
     if (pointer_owner == chan) {
         const uint32_t changed = held ^ p.held;
         mouse_held = held;
