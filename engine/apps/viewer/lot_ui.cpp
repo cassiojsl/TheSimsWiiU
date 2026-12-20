@@ -2746,7 +2746,14 @@ void LotUi::draw_cursor(DrawList &out, float cx, float cy, Input input) const
 {
     // Not over a list chosen from with the buttons (the options menu, the phone book): the pointer has
     // nothing to point at there and was drawn on top of it (the user, 2026-11-06).
-    if (!menu_.empty() || input == Input::Touch || dialog_is_list())
+    // The Wii U's remote is the mouse there, with no system pointer drawn for it: its pointer stays over them
+    // (it vanished in the menus, a tester's report, 2026-12-20).
+#if defined(__WIIU__)
+    const bool pointed = input == Input::Mouse;
+#else
+    const bool pointed = false;
+#endif
+    if (input == Input::Touch || (!pointed && (!menu_.empty() || dialog_is_list())))
         return;
     const Font &font = ui_font();
     if (cursor_image) {
