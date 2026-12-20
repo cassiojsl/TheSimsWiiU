@@ -7,7 +7,13 @@
 
 #include <coreinit/foreground.h>
 #include <coreinit/time.h>
+#include <coreinit/filesystem.h>
+#include <coreinit/mcp.h>
+#include <coreinit/memdefaultheap.h>
+#include <coreinit/userconfig.h>
+#include <nn/swkbd.h>
 #include <padscore/kpad.h>
+#include <vpad/input.h>
 #include <padscore/wpad.h>
 #include <proc_ui/procui.h>
 #include <sysapp/launch.h>
@@ -107,12 +113,31 @@ float paused_x[4], paused_y[4];
 
 float stick_x[4], stick_y[4];
 
+// The system keyboard's state (below): the remotes' reads are its while it is up.
+bool kb_made = false, kb_failed = false, kb_up = false;
+void *kb_work = nullptr;
+FSClient *kb_fs = nullptr;
+VPADStatus kb_vpad{};
+bool kb_vpad_new = false;
+KPADStatus kb_kpad[4]{};
+bool kb_kpad_new[4]{};
+
 void remote_read(int chan, KPADStatus *data, uint32_t n)
 {
     if (chan < 0 || chan >= 4)
         return;
     Pointer &p = pointers[chan];
     const KPADStatus now = data[0];   // (the newest first)
+    kb_kpad[chan] = now, kb_kpad_new[chan] = true;   // (the keyboard's, while it is up)
+    if (kb_up) {   // the keyboard's alone: the game sees the remote idle
+        for (uint32_t i = 0; i < n; i++) {
+            const KPADStatus keep = data[i];
+            data[i] = KPADStatus{};
+            data[i].extensionType = keep.extensionType;
+        }
+        stick_x[chan] = stick_y[chan] = 0;
+        return;
+    }
     const bool nunchuk = now.extensionType == WPAD_EXT_NUNCHUK || now.extensionType == WPAD_EXT_MPLUS_NUNCHUK;
     const bool remote = nunchuk || now.extensionType == WPAD_EXT_CORE || now.extensionType == WPAD_EXT_MPLUS;
     if (!remote) {   // a Classic Controller or a Pro Controller: SDL's, as it was
@@ -140,7 +165,7 @@ void remote_read(int chan, KPADStatus *data, uint32_t n)
     if (paused[chan] && on) {
         const float x = std::clamp((now.pos.x + 1.0f) * 0.5f, 0.0f, 1.0f) * float(view_w - 1);
         const float y = std::clamp((now.pos.y + 1.0f) * 0.5f, 0.0f, 1.0f) * float(view_h - 1);
-        if (std::hypot(x - paused_x[chan], y - paused_y[chan]) > 30.0f)
+        if (std::hypot(x - paused_x[chan], y - paused_y[chan]) > 12.0f)
             paused[chan] = false, p.on = false;   // (its motion sent below)
     }
     if (paused[chan])
@@ -187,6 +212,185 @@ void remote_read(int chan, KPADStatus *data, uint32_t n)
 }
 } // namespace
 
+
+// The system's keyboard (nn::swkbd). SDL's own is drawn by its renderer, which the game doesn't use (its
+// video isn't started here): SDL_StartTextInput did nothing and no keyboard ever came up (a tester's
+// report, 2026-12-20: "the virtual keyboard won't come up"). The game opens it here, it is worked out
+// each frame with the GamePad's and the remotes' reads (taken from the game while it is up) and drawn
+// over both screens; OK sends its text as the console's keyboards do: all of it at once, as it closes.
+namespace {
+
+nn::swkbd::RegionType system_region(nn::swkbd::LanguageType &language)
+{
+    language = nn::swkbd::LanguageType::English;
+    UCHandle uc = UCOpen();
+    if (uc >= 0) {
+        alignas(64) UCSysConfig c{};
+        std::strcpy(c.name, "cafe.language");
+        c.access = 0x777;
+        c.dataType = UC_DATATYPE_UNSIGNED_INT;
+        uint32_t value = 1;
+        c.dataSize = sizeof(value);
+        c.data = &value;
+        if (UCReadSysConfig(uc, 1, &c) == UC_ERROR_OK && value < 12)
+            language = nn::swkbd::LanguageType(value);
+        UCClose(uc);
+    }
+    nn::swkbd::RegionType region = nn::swkbd::RegionType::Europe;
+    const int32_t mcp = MCP_Open();
+    if (mcp >= 0) {
+        alignas(64) MCPSysProdSettings settings{};
+        if (MCP_GetSysProdSettings(mcp, &settings) == 0)
+            switch (settings.product_area) {
+            case MCP_REGION_JAPAN: region = nn::swkbd::RegionType::Japan; break;
+            case MCP_REGION_USA: region = nn::swkbd::RegionType::USA; break;
+            case MCP_REGION_CHINA: region = nn::swkbd::RegionType::China; break;
+            case MCP_REGION_KOREA: region = nn::swkbd::RegionType::Korea; break;
+            case MCP_REGION_TAIWAN: region = nn::swkbd::RegionType::Taiwan; break;
+            default: break;
+            }
+        MCP_Close(mcp);
+    }
+    return region;
+}
+
+bool kb_make()
+{
+    if (kb_made || kb_failed)
+        return kb_made;
+    kb_failed = true;
+    std::printf("keyboard: making it\n");
+    std::fflush(stdout), fsync(fileno(stdout));
+    kb_fs = static_cast<FSClient *>(MEMAllocFromDefaultHeapEx(sizeof(FSClient), 0x40));
+    const uint32_t size = nn::swkbd::GetWorkMemorySize(0);
+    kb_work = MEMAllocFromDefaultHeapEx(size, 0x40);
+    if (!kb_fs || !kb_work) {
+        std::printf("keyboard: no memory for it (%u bytes)\n", unsigned(size));
+        return false;
+    }
+    FSAddClient(kb_fs, FS_ERROR_FLAG_ALL);
+    std::printf("keyboard: %u bytes, file client added\n", unsigned(size));
+    std::fflush(stdout), fsync(fileno(stdout));
+    nn::swkbd::LanguageType language;
+    nn::swkbd::CreateArg arg;
+    arg.workMemory = kb_work;
+    arg.regionType = system_region(language);
+    std::printf("keyboard: region %d, language %d\n", int(arg.regionType), int(language));
+    std::fflush(stdout), fsync(fileno(stdout));
+    arg.fsClient = kb_fs;
+    if (!nn::swkbd::Create(arg)) {
+        std::printf("keyboard: nn::swkbd::Create failed\n");
+        return false;
+    }
+    kb_made = true;
+    kb_failed = false;
+    std::printf("keyboard: made (%u bytes, region %d, language %d)\n", unsigned(size), int(arg.regionType), int(language));
+    return true;
+}
+
+void kb_send(const char16_t *text)
+{
+    std::string utf8;
+    for (const char16_t *c = text; c && *c; c++) {
+        const uint32_t u = *c;
+        if (u < 0x80)
+            utf8 += char(u);
+        else if (u < 0x800)
+            utf8 += char(0xC0 | (u >> 6)), utf8 += char(0x80 | (u & 0x3F));
+        else
+            utf8 += char(0xE0 | (u >> 12)), utf8 += char(0x80 | ((u >> 6) & 0x3F)), utf8 += char(0x80 | (u & 0x3F));
+    }
+    SDL_Event e{};
+    e.type = SDL_TEXTINPUT;
+    size_t n = std::min(utf8.size(), sizeof(e.text.text) - 1);
+    while (n > 0 && n < utf8.size() && (uint8_t(utf8[n]) & 0xC0) == 0x80)   // (not in the middle of a letter)
+        n--;
+    std::memcpy(e.text.text, utf8.data(), n);
+    SDL_PushEvent(&e);
+    std::printf("keyboard: OK, %d bytes sent\n", int(n));
+}
+} // namespace
+
+void keyboard_show()
+{
+    if (kb_up || !kb_make())
+        return;
+    nn::swkbd::LanguageType language;
+    system_region(language);
+    nn::swkbd::AppearArg arg;
+    arg.keyboardArg.configArg.languageType = language;
+    arg.keyboardArg.configArg.controllerType = nn::swkbd::ControllerType::DrcGamepad;
+    arg.keyboardArg.configArg.drawSysWiiPointer = true;
+    arg.inputFormArg.maxTextLength = 31;
+    kb_up = nn::swkbd::AppearInputForm(arg);
+    kb_vpad_new = false;
+    for (bool &k : kb_kpad_new)
+        k = false;
+    std::printf("keyboard: %s\n", kb_up ? "up" : "AppearInputForm failed");
+}
+
+void keyboard_hide()
+{
+    if (!kb_up)
+        return;
+    nn::swkbd::DisappearInputForm();
+    kb_up = false;
+    std::printf("keyboard: put away\n");
+}
+
+bool keyboard_shown() { return kb_up; }
+
+void keyboard_pad(VPADStatus *buffers, int32_t n)
+{
+    kb_vpad = buffers[0], kb_vpad_new = true;
+    if (!kb_up)
+        return;
+    for (int32_t i = 0; i < n; i++) {
+        const VPADStatus keep = buffers[i];
+        buffers[i] = VPADStatus{};
+        buffers[i].battery = keep.battery;
+    }
+}
+
+namespace {
+// Each frame: the keyboard worked with the newest reads, OK or Cancel seen.
+void keyboard_frame()
+{
+    if (!kb_made)
+        return;
+    nn::swkbd::ControllerInfo info;
+    info.vpad = kb_vpad_new ? &kb_vpad : nullptr;
+    for (int i = 0; i < 4; i++)
+        info.kpad[i] = kb_kpad_new[i] ? &kb_kpad[i] : nullptr;
+    kb_vpad_new = false;
+    for (bool &k : kb_kpad_new)
+        k = false;
+    nn::swkbd::Calc(info);
+    if (nn::swkbd::IsNeedCalcSubThreadFont())
+        nn::swkbd::CalcSubThreadFont();
+    if (nn::swkbd::IsNeedCalcSubThreadPredict())
+        nn::swkbd::CalcSubThreadPredict();
+    if (!kb_up)
+        return;
+    if (nn::swkbd::IsDecideOkButton(nullptr)) {
+        kb_send(nn::swkbd::GetInputFormString());
+        keyboard_hide();
+    } else if (nn::swkbd::IsDecideCancelButton(nullptr)) {
+        keyboard_hide();
+    }
+}
+
+void keyboard_draw(bool tv)
+{
+    if (!kb_made || nn::swkbd::GetStateInputForm() == nn::swkbd::State::Hidden)
+        return;
+    if (tv)
+        nn::swkbd::DrawTV();
+    else
+        nn::swkbd::DrawDRC();
+}
+} // namespace
+
 // A step of the ending in the log, on the card at once (where a hang on the way out stopped).
 void trace(const char *what)
 {
@@ -228,6 +432,7 @@ bool start_gpu(int w, int h, const char **error)
 {
     view_w = w;
     view_h = h;
+    ts::gx2gl::overlay = keyboard_draw;   // (the system keyboard, over each screen)
     return ts::gx2gl::init(w, h, error);
 }
 
@@ -264,8 +469,16 @@ void process_messages()
 
 void swap()
 {
-    if (running)
+    if (running) {
+        // Debug: TS_WIIU_KEYBOARD_AT=<s>: the system keyboard opened that many seconds in.
+        static const char *kb_at = std::getenv("TS_WIIU_KEYBOARD_AT");
+        static const OSTime kb_started = OSGetTime();
+        static bool kb_tried = false;
+        if (kb_at && !kb_tried && OSTicksToSeconds(OSGetTime() - kb_started) >= std::atoi(kb_at))
+            kb_tried = true, keyboard_show();
+        keyboard_frame();
         ts::gx2gl::present();
+    }
     process_messages();
     if (!running && !quit_sent) {
         quit_sent = true;
@@ -328,6 +541,18 @@ uint32_t __wrap_KPADReadEx(KPADChan chan, KPADStatus *data, uint32_t count, KPAD
         *error = err;
     if (n > 0 && err == KPAD_ERROR_OK)
         ts::wiiu::remote_read(int(chan), data, n);
+    return n;
+}
+// The GamePad's reads (SDL's): the system keyboard's too, and while it is up the game sees the GamePad idle.
+int32_t __real_VPADRead(VPADChan chan, VPADStatus *buffers, uint32_t count, VPADReadError *error);
+int32_t __wrap_VPADRead(VPADChan chan, VPADStatus *buffers, uint32_t count, VPADReadError *error)
+{
+    VPADReadError err = VPAD_READ_SUCCESS;
+    const int32_t n = __real_VPADRead(chan, buffers, count, &err);
+    if (error)
+        *error = err;
+    if (n > 0 && err == VPAD_READ_SUCCESS && chan == VPAD_CHAN_0)
+        ts::wiiu::keyboard_pad(buffers, n);
     return n;
 }
 // The mouse's state as SDL would give it (the right button held, for the view's drag): the remote's.

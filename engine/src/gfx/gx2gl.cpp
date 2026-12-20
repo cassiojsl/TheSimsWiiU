@@ -1320,6 +1320,8 @@ static void draw_screen(float w, float h)
     st = saved;
 }
 
+void (*overlay)(bool tv) = nullptr;
+
 void lose() { lost = true; }
 
 void present()
@@ -1332,10 +1334,14 @@ void present()
     WHBGfxBeginRenderTV();
     WHBGfxClearColor(0, 0, 0, 1);
     draw_screen(float(WHBGfxGetTVColourBuffer()->surface.width), float(WHBGfxGetTVColourBuffer()->surface.height));
+    if (overlay)
+        overlay(true);
     WHBGfxFinishRenderTV();
     WHBGfxBeginRenderDRC();
     WHBGfxClearColor(0, 0, 0, 1);
     draw_screen(float(WHBGfxGetDRCColourBuffer()->surface.width), float(WHBGfxGetDRCColourBuffer()->surface.height));
+    if (overlay)
+        overlay(false);
     WHBGfxFinishRenderDRC();
     WHBGfxFinishRender();
     wait_gpu();   // the ring and the textures are free again

@@ -155,6 +155,8 @@ namespace ts::gx2gl {
 bool init(int width, int height, const char **error);
 // Shows the default framebuffer on the TV and the GamePad, fitted and centred.
 void present();
+// Drawn over each screen as it is finished (true: the TV's): the system keyboard.
+extern void (*overlay)(bool tv);
 // The system has taken the GPU back (the title is ending): no more drawing, flushing or waiting.
 void lose();
 // Where a point on the GamePad's screen (its own 854 x 480) falls in the default framebuffer.
