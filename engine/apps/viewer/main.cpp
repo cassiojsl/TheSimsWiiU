@@ -4610,9 +4610,6 @@ struct Viewer {
         const ts::UiArt::Cursor *c = art.cursor(name);
         if (!c)
             c = art.cursor("Arrow");
-        ui.cursor_image = c ? &c->image : nullptr;
-        ui.cursor_hot_x = c ? c->hot_x : 0;
-        ui.cursor_hot_y = c ? c->hot_y : 0;
         // The eyedropper waiting: its own picture for the pointer, its tip the point (the user, 2026-11-25:
         // "when you have the Eyedropper selected the cursor should turn into a Eyedropper icon", then "can you
         // make the eyedropper cursor look like the art style of the other cursors"). As the game's own (Shared/
@@ -16972,7 +16969,14 @@ struct Viewer {
             const Clock::time_point now_at = Clock::now();
             const bool after_slow = ms_between(last_frame_at, now_at) > 60.0;
             last_frame_at = now_at;
-            const bool hit = !cache_off && kept_valid && !after_slow && key == last_key;
+#if defined(__WIIU__)
+            // The remote's pointer over a box or a menu: built every frame (its picture was lost with the kept
+            // list there and the pointer vanished in the menus, 2026-12-20).
+            const bool pointer_over_box = input == ts::LotUi::Input::Mouse && (ui.dialog_open() || ui.menu_open());
+#else
+            const bool pointer_over_box = false;
+#endif
+            const bool hit = !cache_off && !pointer_over_box && kept_valid && !after_slow && key == last_key;
             cache_frames++;
             up_p = Clock::now();
             up_part[0] += ui_profile ? ms_between(up_t, up_p) : 0.0;
@@ -25784,7 +25788,7 @@ int main(int argc, char **argv)
                     // (the loop below); the middle button is not read at all.
                     if (SDL_GetModState() & KMOD_ALT)
                         v.pan(-float(e.motion.xrel), -float(e.motion.yrel));
-                    else if ((e.motion.state & SDL_BUTTON_RMASK) && right_down &&
+                    else if ((e.motion.state & SDL_BUTTON_RMASK) && right_down && !(TS_CONSOLE && (v.ui.menu_open() || v.ui.dialog_open())) &&
                              std::hypot(v.cursor_x - right_x, v.cursor_y - right_y) > 8)
                         right_dragged = true;
                     if ((e.motion.state & SDL_BUTTON_LMASK) && v.buy_mode && v.tool) {
@@ -25806,7 +25810,7 @@ int main(int argc, char **argv)
                         v.ui.aim_at(v.cursor_x, v.cursor_y);
                     break;
                 }
-                if (e.motion.state & (SDL_BUTTON_RMASK | SDL_BUTTON_MMASK)) {
+                if ((e.motion.state & (SDL_BUTTON_RMASK | SDL_BUTTON_MMASK)) && !(TS_CONSOLE && (v.ui.menu_open() || v.ui.dialog_open()))) {
                     v.pan(-float(e.motion.xrel), -float(e.motion.yrel));
                 } else if ((e.motion.state & SDL_BUTTON_LMASK) && v.buy_mode && v.tool) {   // covering (or landscaping) as it goes
                     v.update_tool(v.cursor_x, v.cursor_y);
@@ -26659,7 +26663,14 @@ int main(int argc, char **argv)
             v.cursor_x = std::clamp(v.cursor_x, float(kEdge / 2), float(w - kEdge / 2));
             v.cursor_y = std::clamp(v.cursor_y, float(kEdge / 2), float(h - kEdge / 2));
         }
-        if ((px || py) && !v.ui.menu_open())
+#if defined(__WIIU__)
+        // Nor with a box up: the pointer over a menu or the options moves nothing behind them (the B drag, the
+        // Nunchuk's stick, the sticks; the user, 2026-12-20: "o cursor nao pode movimentar a camera no menu").
+        const bool box_up = v.ui.dialog_open();
+#else
+        const bool box_up = false;
+#endif
+        if ((px || py) && !v.ui.menu_open() && !box_up)
             v.pan(px * kPanSpeed * camera_k * dt, py * kPanSpeed * camera_k * dt);
         v.view_dragged = v.input == ts::LotUi::Input::Mouse && !v.nbhd_open &&
                          (keys_old ? (SDL_GetMouseState(nullptr, nullptr) & (SDL_BUTTON_RMASK | SDL_BUTTON_MMASK)) != 0

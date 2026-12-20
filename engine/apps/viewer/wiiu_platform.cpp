@@ -30,6 +30,8 @@
 #include <filesystem>
 #include <atomic>
 #include <thread>
+#include <vector>
+#include <string>
 #include <unistd.h>
 
 namespace ts::wiiu {
@@ -391,6 +393,63 @@ void keyboard_draw(bool tv)
 }
 } // namespace
 
+
+// Debug: TS_FAKE_REMOTE="x,y[,button@seconds...]": a Wii Remote pointed at x,y of the view (960x544) with a
+// hand's tremble, its buttons pressed for a moment at those times (plus, a, b, up, down, left, right, 1, 2,
+// minus), its reads sent the real ones' way (where no remote reaches the game, as in Cemu).
+void fake_remote()
+{
+    static const char *spec = std::getenv("TS_FAKE_REMOTE");
+    if (!spec)
+        return;
+    static const OSTime started = OSGetTime();
+    static float fx = 480, fy = 272;
+    struct Press { uint32_t button; float at; };
+    static std::vector<Press> presses;
+    static bool parsed = false;
+    if (!parsed) {
+        parsed = true;
+        std::sscanf(spec, "%f,%f", &fx, &fy);
+        const std::string s(spec);
+        size_t i = 0;
+        for (int commas = 0; i < s.size() && commas < 2; i++)
+            if (s[i] == ',')
+                commas++;
+        while (i < s.size()) {
+            size_t j = s.find(',', i);
+            if (j == std::string::npos)
+                j = s.size();
+            const std::string item = s.substr(i, j - i);
+            const size_t at = item.find('@');
+            if (at != std::string::npos) {
+                const std::string name = item.substr(0, at);
+                static const std::pair<const char *, uint32_t> names[] = {
+                    { "plus", WPAD_BUTTON_PLUS }, { "minus", WPAD_BUTTON_MINUS }, { "a", WPAD_BUTTON_A },
+                    { "b", WPAD_BUTTON_B }, { "up", WPAD_BUTTON_UP }, { "down", WPAD_BUTTON_DOWN },
+                    { "left", WPAD_BUTTON_LEFT }, { "right", WPAD_BUTTON_RIGHT }, { "1", WPAD_BUTTON_1 },
+                    { "2", WPAD_BUTTON_2 } };
+                for (const auto &[n, b] : names)
+                    if (name == n)
+                        presses.push_back({ b, float(std::atof(item.c_str() + at + 1)) });
+            }
+            i = j + 1;
+        }
+    }
+    const float t = float(OSTicksToMilliseconds(OSGetTime() - started)) / 1000.0f;
+    KPADStatus st{};
+    st.extensionType = WPAD_EXT_CORE;
+    st.posValid = 1;
+    static int frame = 0;
+    frame++;
+    const float x = fx + 1.5f * std::sin(frame * 0.7f), y = fy + 1.5f * std::cos(frame * 0.9f);
+    st.pos.x = x / float(view_w - 1) * 2.0f - 1.0f;
+    st.pos.y = y / float(view_h - 1) * 2.0f - 1.0f;
+    for (const Press &p : presses)
+        if (t >= p.at && t < p.at + 0.15f)
+            st.hold |= p.button;
+    remote_read(0, &st, 1);
+}
+
 // A step of the ending in the log, on the card at once (where a hang on the way out stopped).
 void trace(const char *what)
 {
@@ -476,6 +535,7 @@ void swap()
         static bool kb_tried = false;
         if (kb_at && !kb_tried && OSTicksToSeconds(OSGetTime() - kb_started) >= std::atoi(kb_at))
             kb_tried = true, keyboard_show();
+        fake_remote();
         keyboard_frame();
         ts::gx2gl::present();
     }
