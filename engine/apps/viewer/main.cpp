@@ -4615,6 +4615,9 @@ struct Viewer {
         const ts::UiArt::Cursor *c = art.cursor(name);
         if (!c)
             c = art.cursor("Arrow");
+        ui.cursor_image = c ? &c->image : nullptr;
+        ui.cursor_hot_x = c ? c->hot_x : 0;
+        ui.cursor_hot_y = c ? c->hot_y : 0;
         // The eyedropper waiting: its own picture for the pointer, its tip the point (the user, 2026-11-25:
         // "when you have the Eyedropper selected the cursor should turn into a Eyedropper icon", then "can you
         // make the eyedropper cursor look like the art style of the other cursors"). As the game's own (Shared/
@@ -22451,7 +22454,6 @@ int main(int argc, char **argv)
             v.art.remaster_dir = TS_CARD_BUNDLE;
     }
 #endif
-    v.art.preload_cursors();
     stage("the window and renderer");
     v.lots = find_lots(game);
     if (!house.empty()) {
