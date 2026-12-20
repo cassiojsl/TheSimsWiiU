@@ -345,6 +345,9 @@ bool keyboard_shown() { return kb_up; }
 void keyboard_pad(VPADStatus *buffers, int32_t n)
 {
     kb_vpad = buffers[0], kb_vpad_new = true;
+    // (The keyboard takes the touch in the screen's points: the raw reading missed its keys, the buttons alone
+    // typed, the user 2026-12-20.)
+    VPADGetTPCalibratedPoint(VPAD_CHAN_0, &kb_vpad.tpNormal, &buffers[0].tpNormal);
     if (!kb_up)
         return;
     for (int32_t i = 0; i < n; i++) {
