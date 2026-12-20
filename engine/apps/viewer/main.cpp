@@ -22451,6 +22451,7 @@ int main(int argc, char **argv)
             v.art.remaster_dir = TS_CARD_BUNDLE;
     }
 #endif
+    v.art.preload_cursors();
     stage("the window and renderer");
     v.lots = find_lots(game);
     if (!house.empty()) {

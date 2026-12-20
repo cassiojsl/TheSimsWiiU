@@ -52,6 +52,9 @@ public:
         int tries = 0, wait = 0;   // (reads tried, and calls since the last: one not read is tried again)
     };
     const Cursor *cursor(const std::string &name);
+    // Every cursor of the archive read now (at the start, the card free): asked for first on a lot, with its
+    // files open, their reads failed on the Wii U and the pointer stayed a cross or the arrow. Returns how many.
+    int preload_cursors();
 
     // A picture let go (read again when next asked for), with its sized and fitted copies: for
     // the big ones only shown now and then (a neighbourhood's background).

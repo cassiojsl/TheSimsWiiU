@@ -1,6 +1,7 @@
 #include "ui/ui_art.h"
 #include "core/memory_kind.h"
 
+#include <cctype>
 #include <cstdio>
 #include <algorithm>
 #include <cmath>
@@ -164,6 +165,30 @@ bool UiArt::read_entry(const std::string &name, std::vector<uint8_t> &bytes)
     std::ifstream f(far, std::ios::binary);
     bytes.resize(e->size);
     return f.seekg(e->offset) && f.read(reinterpret_cast<char *>(bytes.data()), std::streamsize(bytes.size()));
+}
+
+int UiArt::preload_cursors()
+{
+    std::vector<uint8_t> unused;
+    read_entry("Shared/cursors/Arrow.cur", unused);   // (the archive's list read)
+    std::vector<std::string> names;
+    for (const FarEntry &e : far_.entries) {
+        std::string n = e.name;
+        for (char &c : n)
+            c = c == '\\' ? '/' : c;
+        std::string lower = n;
+        for (char &c : lower)
+            c = char(std::tolower(uint8_t(c)));
+        const std::string prefix = "shared/cursors/";
+        if (lower.compare(0, prefix.size(), prefix) == 0 && lower.size() > prefix.size() + 4 &&
+            lower.compare(lower.size() - 4, 4, ".cur") == 0)
+            names.push_back(n.substr(prefix.size(), n.size() - prefix.size() - 4));
+    }
+    int read = 0;
+    for (const std::string &n : names)
+        read += cursor(n) != nullptr;
+    std::printf("cursors: %d of %d read\n", read, int(names.size()));
+    return read;
 }
 
 const UiArt::Cursor *UiArt::cursor(const std::string &name)
