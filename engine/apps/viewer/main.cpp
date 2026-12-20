@@ -14,6 +14,11 @@
 #include "core/cv_wait.h"
 #include "core/replace_file.h"
 #include "core/console.h"
+#if defined(__WIIU__)
+#define TS_WIIU_PAD_MODE_BUTTONS 1
+#else
+#define TS_WIIU_PAD_MODE_BUTTONS 0
+#endif
 #include <SDL.h>
 #if defined(__WIIU__)
 #include "wiiu_platform.h"   // SDL_GL_* and the window, the Wii U's way
@@ -25004,7 +25009,9 @@ int main(int argc, char **argv)
             v.to_live();
     };
     auto buy_select = [&](float x, float y) {
-        if (v.input != ts::LotUi::Input::Pad)
+        // (The pad's cursor on them too: on the Wii U it is moved there and A pressed, and the click went to
+        // the lot under them, the user 2026-12-20.)
+        if (v.input != ts::LotUi::Input::Pad || TS_WIIU_PAD_MODE_BUTTONS)
             if (const int b = v.mode_button_at(x, y, v.touch_slack()); b >= 0) {
                 v.press_mode(b);
                 return;
@@ -25136,7 +25143,7 @@ int main(int argc, char **argv)
             buy_select(x, y);
             return;
         }
-        if (v.input != ts::LotUi::Input::Pad && !v.ui.menu_open() && !v.ui.dialog_open() && v.vm)
+        if ((v.input != ts::LotUi::Input::Pad || TS_WIIU_PAD_MODE_BUTTONS) && !v.ui.menu_open() && !v.ui.dialog_open() && v.vm)
             if (const int b = v.mode_button_at(x, y, v.touch_slack()); b >= 0) {
                 v.press_mode(b);
                 return;
@@ -26641,7 +26648,9 @@ int main(int argc, char **argv)
             v.ui.aim(0, 0);
         }
         v.view_push_x = v.view_push_y = 0;
-        if (v.input == ts::LotUi::Input::Pad && v.settings.cursor_locked && !v.ui.menu_open()) {
+        // (Not on the neighbourhood: there the D-pad steps from lot to lot and the cursor goes to each, which the
+        // fixed cursor held mid-screen, the user 2026-12-20.)
+        if (v.input == ts::LotUi::Input::Pad && v.settings.cursor_locked && !v.ui.menu_open() && !v.nbhd_open) {
             // Mid-screen; in buy mode, mid-lot (left of the catalogue when it is shown).
             v.cursor_x = (float(w) - (v.buy_mode && v.buy.catalog_shown ? 356.0f : 0.0f)) / 2;
             v.cursor_y = float(h) / 2;

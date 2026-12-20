@@ -1,6 +1,7 @@
 #include "ui/ui_art.h"
 #include "core/memory_kind.h"
 
+#include <cstdio>
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -169,12 +170,23 @@ const UiArt::Cursor *UiArt::cursor(const std::string &name)
 {
     MemScope scope(MemKind::Interface);
     auto it = cursors_.find(name);
-    if (it != cursors_.end())
-        return it->second.image.width ? &it->second : nullptr;
+    if (it != cursors_.end()) {
+        if (it->second.image.width)
+            return &it->second;
+        // Not read: tried again now and then, a few times (a read that failed while a lot was opening, the
+        // card busy, left the pointer the plain cross for good: the user, 2026-12-20, "o cursor fica no
+        // formato de cruz" on the first lot).
+        if (it->second.tries >= 8 || ++it->second.wait < 30)
+            return nullptr;
+        it->second.wait = 0;
+    }
     Cursor &out = cursors_[name];
+    out.tries++;
     std::vector<uint8_t> b;
-    if (!read_entry("Shared/cursors/" + name + ".cur", b) || b.size() < 22 + 40)
+    if (!read_entry("Shared/cursors/" + name + ".cur", b) || b.size() < 22 + 40) {
+        std::printf("cursor %s: not read (try %d)\n", name.c_str(), out.tries);
         return nullptr;
+    }
     auto u16 = [&](size_t o) { return uint32_t(b[o] | b[o + 1] << 8); };
     auto u32 = [&](size_t o) { return u16(o) | u16(o + 2) << 16; };
     // ICONDIR (6), then the first entry: width, height, colours, -, hot x, hot y, size, offset.

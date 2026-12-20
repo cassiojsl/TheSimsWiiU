@@ -49,6 +49,7 @@ public:
     struct Cursor {
         Image image;
         int hot_x = 0, hot_y = 0;
+        int tries = 0, wait = 0;   // (reads tried, and calls since the last: one not read is tried again)
     };
     const Cursor *cursor(const std::string &name);
 
